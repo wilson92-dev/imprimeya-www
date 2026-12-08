@@ -397,21 +397,23 @@
     </div>
   </div>
 
-  <div class="card qr-box">
-    <h3 style="margin-top:0;">Código QR de Autoservicio</h3>
-    <p id="qr-modo-texto" style="font-size:13px;color:#475569;margin:0;">
-      {% if red.nube_disponible %}Modo en línea (Nube){% else %}Modo Portal Cautivo (IP Local){% endif %}
-    </p>
-    <div class="qr-frame">
-      <img id="qr-img" src="/api/qr-svg?url={{ url_qr|urlencode }}" alt="QR Imprime Ya">
+  <div class="card qr-box" style="padding:12px 14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+      <h3 style="margin:0;font-size:16px;">Código QR de Autoservicio</h3>
+      <span id="qr-modo-texto" style="font-size:11.5px;color:#475569;font-weight:600;">
+        {% if red.nube_disponible %}En línea (Nube){% else %}Portal Cautivo{% endif %}
+      </span>
     </div>
-    <div id="qr-url-texto" style="font-size:12px;color:#2563eb;word-break:break-all;margin-bottom:12px;">{{ url_qr }}</div>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-      <a id="qr-descargar" href="/api/qr-svg?url={{ url_qr|urlencode }}" download="QR_{{ sesion.punto_id }}.svg" class="btn btn-orange">Descargar QR</a>
-      <form method="post" action="/imprimir-qr-directo" style="margin:0;">
-        <button type="submit" class="btn-sec">Imprimir QR</button>
-      </form>
+    <div class="qr-frame" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:4px 0 6px;">
+      <img id="qr-img" src="/api/qr-svg?url={{ url_qr|urlencode }}" alt="QR Imprime Ya" style="width:118px;height:118px;flex:0 0 auto;display:block;">
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:120px;">
+        <form method="post" action="/imprimir-qr-directo" style="margin:0;">
+          <button type="submit" class="btn-sec" style="width:100%;height:36px;font-size:13px;">🖨️ Imprimir QR</button>
+        </form>
+        <a id="qr-descargar" href="/api/qr-svg?url={{ url_qr|urlencode }}" download="QR_{{ sesion.punto_id }}.svg" class="btn btn-orange" style="width:100%;height:36px;font-size:13px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;">⬇️ Descargar QR</a>
+      </div>
     </div>
+    <div id="qr-url-texto" style="font-size:11.5px;color:#2563eb;word-break:break-all;margin:0;">{{ url_qr }}</div>
   </div>
 </div>
 
