@@ -1,0 +1,1346 @@
+{% extends "base.html" %}
+{% block title %}Panel — {{ sesion.punto_id }}
+
+{% endblock %}
+{% block brand %}IMPRIME <span>YA</span> · {{ sesion.punto_nombre }} ({{ sesion.punto_id }}){% endblock %}
+{% block nav %}
+  <a href="/panel">Panel</a>
+  <span style="color:#94a3b8;font-size:12px;margin-left:14px;">Plan: <strong>{{ limites.plan }}</strong> ({{ dispositivos_activos }}/{{ max_dispositivos or 2 }} disp.)</span>
+  <button type="button" id="btn-segundo-plano" onclick="irSegundoPlano()" class="btn-sec btn-sm" style="background:#334155;color:#fff;border-color:#475569;" title="Minimizar a la bandeja junto al reloj y antivirus">🖥 2° Plano</button>
+    <form method="post" action="/cerrar-otros-dispositivos" style="display:inline;margin-left:8px;"><button type="submit" class="btn-sec btn-sm">Liberar otros</button></form>
+  <form method="post" action="/apagar-servidor" style="display:inline;margin-left:6px;"><button type="submit" class="btn-danger btn-sm">Apagar</button></form>
+  <a href="/logout">Salir</a>
+{% endblock %}
+{% block content %}
+{% if msg %}<div class="alert">{{ msg }}</div>{% endif %}
+<div id="banner-expiracion" style="display:{{ 'block' if metricas.aviso_expiracion else 'none' }};background:#fff7ed;border:2px solid #f97316;color:#9a3412;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-weight:700;">
+  <span id="banner-expiracion-texto">{{ metricas.aviso_expiracion or '' }}</span>
+</div>
+<div id="modal-suspendido" style="display:{{ 'flex' if (metricas.estado_servicio or 'ACTIVO') != 'ACTIVO' else 'none' }};position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.88);align-items:center;justify-content:center;padding:20px;">
+  <div style="max-width:440px;width:100%;background:#ffffff;border-radius:16px;padding:26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.45);border-top:6px solid #dc2626;">
+    <div style="font-size:36px;line-height:1;">&#9888;</div>
+    <h2 style="margin:10px 0 8px;color:#991b1b;">Servicio Suspendido</h2>
+    <p id="modal-suspendido-texto" style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 18px;">
+      {{ metricas.motivo_suspension or 'Tu plan ha expirado o el servicio fue suspendido. Contacte con MoviTek para renovar y reactivar.' }}
+    </p>
+    <div style="font-weight:800;color:#ea580c;font-size:16px;margin-bottom:18px;">Contacte con MoviTek</div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <form method="post" action="/sincronizar-ahora" style="margin:0;">
+        <button type="submit" class="btn-ok">Verificar renovación</button>
+      </form>
+      <a href="/logout" class="btn btn-sec" style="text-decoration:none;">Salir</a>
+    </div>
+  </div>
+</div>
+
+
+<div id="modal-preview" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.85);align-items:center;justify-content:center;padding:12px;box-sizing:border-box;">
+  <div style="max-width:820px;width:calc(100vw - 24px);max-height:88vh;overflow:hidden;box-sizing:border-box;background:#ffffff;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;">
+      <strong id="preview-titulo" style="font-size:14px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Vista previa</strong>
+      <button type="button" class="btn-danger btn-sm" style="flex:0 0 auto;" onclick="cerrarPreview()">Cerrar</button>
+    </div>
+    <div id="preview-cuerpo" style="flex:1;min-width:0;min-height:200px;max-height:72vh;overflow:auto;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-radius:10px;padding:6px;"></div>
+  </div>
+</div>
+
+<div id="modal-pedido-entrante" style="display:none;position:fixed;inset:0;z-index:9996;background:rgba(15,23,42,0.78);align-items:center;justify-content:center;padding:10px;overflow-y:auto;box-sizing:border-box;">
+  <div id="ped-card" style="box-sizing:border-box;max-width:min(520px, calc(100vw - 20px));width:100%;max-height:92vh;overflow-y:auto;background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.45);border:3px solid #1e3a8a;">
+    <div id="ped-head" style="background:#1e3a8a;color:#ffffff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1;">
+        <div id="ped-cola-badge" style="font-size:11px;font-weight:800;text-transform:uppercase;opacity:0.9;">Pedido 1 de 1 en cola</div>
+        <div id="ped-titulo" style="font-size:17px;font-weight:800;word-break:break-word;">#0 — Cliente</div>
+      </div>
+      <button type="button" onclick="minimizarModalPedido()" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">Minimizar</button>
+    </div>
+    <div id="ped-body" style="padding:14px;background:#eff6ff;box-sizing:border-box;">
+      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1 1 160px;">
+            <div style="font-size:12px;color:#64748b;">Archivo</div>
+            <div id="ped-archivo" style="font-size:15px;font-weight:800;color:#0f172a;word-break:break-word;">—</div>
+            <div id="ped-detalle" style="font-size:13px;color:#334155;margin-top:4px;font-weight:600;word-break:break-word;">—</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div id="ped-monto" style="font-size:22px;font-weight:900;color:#166534;">Bs 0.00</div>
+            <div id="ped-pago-badge" style="margin-top:2px;"></div>
+          </div>
+        </div>
+        <div id="ped-nota-box" style="display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-size:13px;font-weight:800;word-break:break-word;"></div>
+      </div>
+      <button type="button" id="ped-papel-alerta" onclick="confirmarCambioPapelPedido()" style="display:none;width:100%;box-sizing:border-box;margin-bottom:12px;padding:13px 12px;border-radius:10px;background:#dc2626;color:#ffffff;font-size:14px;font-weight:900;text-align:center;box-shadow:0 6px 18px rgba(220,38,38,0.45);border:2.5px solid #fecaca;cursor:pointer;"></button>
+      <div id="ped-imps-wrap" style="display:none;margin-bottom:12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;box-sizing:border-box;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:8px;">
+          <label style="font-size:11.5px;font-weight:700;color:#334155;min-width:0;">Impresora<select id="ped-impresora" style="width:100%;max-width:100%;height:34px;margin-top:3px;box-sizing:border-box;"></select></label>
+          <label style="font-size:11.5px;font-weight:700;color:#334155;min-width:0;">Caras<select id="ped-caras" style="width:100%;max-width:100%;height:34px;margin-top:3px;box-sizing:border-box;"><option value="todas">Normal (1 cara)</option><option value="duplex_auto">Doble cara (Auto si soporta)</option><option value="impares">1° Impares (Manual)</option><option value="pares">2° Pares (Manual)</option></select></label>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr;gap:8px;">
+        <button type="button" id="ped-btn-aceptar" class="btn-ok" style="height:46px;font-size:16px;font-weight:800;width:100%;" onclick="accionModalPedido('aceptar')">✅ Aceptar e Imprimir</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+        <button type="button" id="ped-btn-ver" class="btn-sec" style="height:38px;font-weight:700;flex:1 1 90px;">👁 Ver</button>
+        <button type="button" id="ped-btn-rechazar" class="btn-danger" style="height:38px;font-weight:700;flex:1 1 110px;" onclick="accionModalPedido('rechazar')">❌ Rechazar</button>
+        <button type="button" id="ped-btn-bloq" class="btn-sec" style="height:38px;font-weight:700;flex:0 0 auto;" title="Bloquear remitente 24h" onclick="accionModalPedido('bloquear')">🚫 24h</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="modal-reporte" style="display:none;position:fixed;inset:0;z-index:9997;background:rgba(15,23,42,0.85);align-items:center;justify-content:center;padding:16px;">
+  <div style="max-width:680px;width:100%;max-height:90vh;overflow:auto;background:#ffffff;border-radius:14px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.4);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;color:#0f172a;">Reporte de Ventas y Hojas — {{ sesion.punto_id }}</h3>
+      <button type="button" class="btn-danger btn-sm" onclick="cerrarModalReporte()">Cerrar</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      <button type="button" class="btn-sec btn-sm" onclick="cargarReporte('hoy')">Hoy</button>
+      <button type="button" class="btn-sec btn-sm" onclick="cargarReporte('semana')">7 días</button>
+      <button type="button" class="btn-sec btn-sm" onclick="cargarReporte('mes')">Este mes</button>
+      <button type="button" class="btn-sec btn-sm" onclick="cargarReporte('anio')">Este año</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+      <input type="date" id="rep-desde" style="height:32px;font-size:12px;">
+      <input type="date" id="rep-hasta" style="height:32px;font-size:12px;">
+      <button type="button" class="btn-sm" onclick="cargarReporte('rango')">Buscar fechas</button>
+      <button type="button" class="btn-ok btn-sm" onclick="imprimirReporteLocal()">🖨 Imprimir</button>
+      <button type="button" class="btn-orange btn-sm" onclick="descargarReporteCsv()">⬇ Descargar CSV</button>
+    </div>
+    <div id="rep-papel-box" style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="font-size:12px;font-weight:700;color:#92400e;">📦 Stock de Papel y Costos Reales</div>
+        <div id="rep-stock-badge" style="font-size:12px;font-weight:700;color:#0f172a;">Stock: 0 hojas</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;align-items:end;">
+        <label style="font-size:11px;color:#475569;">Paquete (hojas)<input id="papel-hojas-add" type="number" value="500" min="1" style="width:100%;height:30px;font-size:12px;"></label>
+        <label style="font-size:11px;color:#475569;">Costo paquete (Bs)<input id="papel-costo-paq" type="number" step="0.5" value="38" min="0" style="width:100%;height:30px;font-size:12px;"></label>
+        <label style="font-size:11px;color:#475569;">Tipo de tinta
+          <select id="papel-tinta-preset" onchange="aplicarPresetTintaLocal()" style="width:100%;height:30px;font-size:12px;">
+            <option value="0.03">EcoTank / Botella (Bs 0.03/h)</option>
+            <option value="0.08">Láser / Tóner (Bs 0.08/h)</option>
+            <option value="0.12">Cartucho (Bs 0.12/h)</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </label>
+        <label style="font-size:11px;color:#475569;">Tinta (Bs/hoja)<input id="papel-costo-tinta" type="number" step="0.01" value="0.03" min="0" style="width:100%;height:30px;font-size:12px;"></label>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn-ok btn-sm" onclick="cargarPapelLocal()">+ Cargar Paquete / Guardar Costos</button>
+        <button type="button" class="btn-danger btn-sm" onclick="registrarMermaLocal()">-1 Hoja Dañada (Merma)</button>
+      </div>
+    </div>
+    <div id="rep-resumen" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:10px;">Cargando...</div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Fecha</th><th>Pedidos</th><th>Hojas</th><th>Cobrado</th></tr></thead>
+        <tbody id="rep-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<div class="grid-stats">
+  <div class="stat-card">
+    <div class="stat-label">Estado de Red</div>
+    <div class="stat-val" id="stat-red" style="font-size:16px;margin-top:8px;">
+      {% if red.nube_disponible %}<span class="badge b-ok">En línea (Nube)</span>{% else %}<span class="badge b-warn">Sin internet (Portal Cautivo)</span>{% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Hojas Trabajadas</div>
+    <div class="stat-val" id="stat-hojas">{{ metricas.total_hojas_impresas or 0 }}</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="stat-label">Ganado en Mostrador</div>
+    <div class="stat-val" id="stat-ganado">Bs {{ "%.2f"|format(metricas.total_cobrado_bs or 0.0) }}</div>
+  </div>
+  <div class="stat-card" id="card-plan-credito" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+    <div>
+      {% if limites.plan.startswith('SUSCRIPCION') %}
+        <div class="stat-label" id="plan-titulo">{{ 'Plan Plus' if limites.plan == 'SUSCRIPCION_PLUS' else 'Plan Pro' }}</div>
+        <div class="stat-val" id="plan-valor">Bs {{ "%.2f"|format(metricas.plan_costo_bs or 0.0) }}</div>
+        <div id="plan-sub" style="font-size:10.5px;color:#64748b;margin-top:2px;">{% if metricas.plan_expira %}Vence: {{ metricas.plan_expira }}{% else %}Suscripción mensual{% endif %}</div>
+      {% else %}
+        <div class="stat-label" id="plan-titulo">Crédito de Impresión</div>
+        <div class="stat-val" id="plan-valor">Bs {{ "%.2f"|format(metricas.credito_disponible or 0.0) }}</div>
+        <div id="plan-sub" style="font-size:10.5px;color:#64748b;margin-top:2px;">Recarga: Bs {{ "%.2f"|format(metricas.saldo_pagado or 0.0) }}</div>
+      {% endif %}
+    </div>
+    <button type="button" class="btn-sm btn-orange" style="height:28px;font-size:11px;padding:0 8px;white-space:nowrap;" onclick="abrirModalPago()">💳 Recargar</button>
+  </div>
+</div>
+
+<div class="row-control-promo">
+  <div class="col-control-izq">
+    <div class="stat-card" style="padding:8px 10px;">
+      <div class="stat-label">Modo Mostrador</div>
+      <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+        <button type="button" id="btn-ocupado" class="btn-sm {{ 'btn-orange' if modo_ocupado else 'btn-sec' }}" style="height:26px;font-size:11px;">
+          {{ 'Ocupado (Pausado)' if modo_ocupado else 'Mostrador Disponible' }}
+        </button>
+        <button type="button" id="btn-abrir-reporte" class="btn-sm" style="height:26px;font-size:11px;" onclick="abrirModalReporte()">📊 Reportes</button>
+        <button type="button" id="btn-editar-config" class="btn-sec btn-sm" style="height:26px;font-size:11px;">⚙️ Impresoras</button>
+      </div>
+    </div>
+    <div class="printers-grid" id="grid-impresoras-activas"></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 0;">
+    <div id="barra-config-compacta" class="promo-slot">
+      <div class="promo-strip">
+        <div class="promo-strip-text" id="pub-punto-text-wrap" style="{% if publicidad.url_media %}display:none;{% endif %}">
+          <div style="font-size:12px;font-weight:800;color:#fdba74;text-transform:uppercase;" id="pub-punto-titulo">{{ publicidad.titulo }}</div>
+          <div style="font-size:14px;font-weight:600;color:#e2e8f0;margin-top:4px;" id="pub-punto-mensaje">{{ publicidad.mensaje }}</div>
+        </div>
+        <div id="pub-punto-media" style="{% if not publicidad.url_media %}display:none;{% endif %}"></div>
+        <div class="promo-dots" id="pub-punto-badge" style="display:none;"></div>
+      </div>
+    </div>
+    {% if redes and (redes.whatsapp or redes.tiktok or redes.facebook or redes.instagram or redes.youtube) %}
+    <div id="barra-redes-panel" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:4px 10px;">
+      <span style="font-size:10.5px;font-weight:700;color:#94a3b8;margin-right:2px;">Redes MoviTek:</span>
+      {% if redes.whatsapp %}
+      <a href="{{ redes.whatsapp }}" target="_blank" rel="noopener" title="WhatsApp" style="display:inline-flex;align-items:center;gap:4px;color:#86efac;text-decoration:none;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,0.14);">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="#22c55e"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.12c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.02-1.3-4.99-4.33-5.14-4.53-.15-.2-1.23-1.64-1.23-3.13s.78-2.22 1.06-2.52c.28-.3.61-.38.81-.38h.58c.19 0 .44-.07.69.52.25.6.86 2.09.94 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.31-.13.61.18.3.8 1.32 1.72 2.14 1.18 1.05 2.18 1.38 2.48 1.53.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.76.83 2.06.98.3.15.5.22.57.35.08.13.08.74-.16 1.42z"/></svg>
+        <span>WhatsApp</span>
+      </a>
+      {% endif %}
+      {% if redes.tiktok %}
+      <a href="{{ redes.tiktok }}" target="_blank" rel="noopener" title="TikTok" style="display:inline-flex;align-items:center;gap:4px;color:#fff;text-decoration:none;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.12);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.12V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3 15.67 6.34 6.34 0 0 0 15.68 17V10.1a8.2 8.2 0 0 0 4.77 1.52V8.18a4.85 4.85 0 0 1-.86-.14v-1.35z"/></svg>
+        <span>TikTok</span>
+      </a>
+      {% endif %}
+      {% if redes.facebook %}
+      <a href="{{ redes.facebook }}" target="_blank" rel="noopener" title="Facebook" style="display:inline-flex;align-items:center;gap:4px;color:#93c5fd;text-decoration:none;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(59,130,246,0.16);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="#3b82f6"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.77l-.44 2.89h-2.33v6.99A10 10 0 0 0 22 12z"/></svg>
+        <span>Facebook</span>
+      </a>
+      {% endif %}
+      {% if redes.instagram %}
+      <a href="{{ redes.instagram }}" target="_blank" rel="noopener" title="Instagram" style="display:inline-flex;align-items:center;gap:4px;color:#f9a8d4;text-decoration:none;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(236,72,153,0.16);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#f472b6" stroke="none"/></svg>
+        <span>Instagram</span>
+      </a>
+      {% endif %}
+      {% if redes.youtube %}
+      <a href="{{ redes.youtube }}" target="_blank" rel="noopener" title="YouTube" style="display:inline-flex;align-items:center;gap:4px;color:#fca5a5;text-decoration:none;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(239,68,68,0.16);">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="#ef4444"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+        <span>YouTube</span>
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Modal emergente de Configuración e Impresoras -->
+<div id="card-config-wrap" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.78);z-index:9996;align-items:center;justify-content:center;padding:16px;">
+  <div id="panel-config-editable" style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">
+      <h3 style="margin:0;color:#0f172a;">Configuración de Impresoras y Tarifas</h3>
+      <button type="button" class="btn-sec btn-sm" id="btn-cerrar-config">✕</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">
+      <span style="font-size:12px;font-weight:700;color:#475569;">Presets rápidos:</span>
+      <button type="button" class="btn-sec btn-sm" onclick="aplicarPreset(0.5, 1.5, 2.0, 3.5)">Económico</button>
+      <button type="button" class="btn-sec btn-sm" onclick="aplicarPreset(1.0, 2.0, 3.0, 5.0)">Estándar Santa Cruz</button>
+    </div>
+    <div class="form-row" style="justify-content:space-between;">
+      <form method="post" action="/configurar-impresora" class="form-row" id="form-config-impresora">
+        {% if limites.permite_libros %}
+        <div class="field" id="cfg-imps-box" style="padding:6px;border-radius:8px;border:2px solid transparent;">
+          <label>Impresoras activas (elige al menos 1, máx {{ limites.max_impresoras }})</label>
+          <div style="display:flex;flex-direction:column;gap:6px;max-width:520px;">
+            {% for imp in impresoras %}
+              {% set pf = perfiles_impresoras.get(imp, {}) %}
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#f8fafc;padding:4px 8px;border-radius:8px;border:1px solid #e2e8f0;">
+                <label style="font-size:11px;display:flex;align-items:center;gap:4px;font-weight:700;min-width:165px;">
+                  <input type="checkbox" name="impresoras_habilitadas" value="{{ imp }}" {% if imp in impresoras_habilitadas %}checked{% endif %} style="height:auto;"> {{ imp }}
+                </label>
+                <select name="perfil_papel_{{ imp }}" class="sel-papel-imp" style="height:26px;font-size:11px;">
+                  <option value="">-- Elegir hoja --</option>
+                  <option value="ambas" {% if not mostrar_config_al_entrar and pf.get('papel') == 'ambas' %}selected{% endif %}>Carta/Oficio</option>
+                  <option value="carta" {% if not mostrar_config_al_entrar and pf.get('papel') == 'carta' %}selected{% endif %}>Solo Carta</option>
+                  <option value="oficio" {% if not mostrar_config_al_entrar and pf.get('papel') == 'oficio' %}selected{% endif %}>Solo Oficio</option>
+                </select>
+                <select name="perfil_tipo_{{ imp }}" style="height:26px;font-size:11px;">
+                  <option value="ambas" {% if pf.get('tipo', 'ambas') == 'ambas' %}selected{% endif %}>B/N y Color</option>
+                  <option value="nb" {% if pf.get('tipo') == 'nb' %}selected{% endif %}>Solo B/N</option>
+                  <option value="color" {% if pf.get('tipo') == 'color' %}selected{% endif %}>Color / Foto</option>
+                </select>
+                {% if limites.plan == 'SUSCRIPCION_PLUS' %}
+                <select name="perfil_rol_{{ imp }}" style="height:26px;font-size:11px;">
+                  <option value="general" {% if pf.get('rol', 'general') == 'general' %}selected{% endif %}>General</option>
+                  <option value="rapidos" {% if pf.get('rol') == 'rapidos' %}selected{% endif %}>Rápidos (≤15h)</option>
+                  <option value="libros" {% if pf.get('rol') == 'libros' %}selected{% endif %}>Libros</option>
+                </select>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <div class="field" id="cfg-imps-box" style="padding:6px;border-radius:8px;border:2px solid transparent;">
+          <label>Impresora</label>
+          <select name="impresora" id="in-imp-unica">
+            {% for imp in impresoras %}
+              <option value="{{ imp }}" {% if imp == impresora_activa %}selected{% endif %}>{{ imp }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="field"><label>N/B (Bs)</label><input id="in-nb" name="precio_hoja" value="{{ tarifas.precio_hoja }}" style="width:74px;"></div>
+        <div class="field"><label>Color (Bs)</label><input id="in-color" name="precio_color" value="{{ tarifas.precio_color }}" style="width:74px;"></div>
+        <div class="field" {% if limites.permite_libros %}style="background:#fff7ed;border:1.5px solid #fb923c;border-radius:8px;padding:4px 6px;"{% endif %}><label>Imagen (Bs){% if limites.permite_libros %} <span style="color:#ea580c;font-size:10px;">(Sugerido)</span>{% endif %}</label><input id="in-img" name="precio_imagen" value="{{ tarifas.precio_imagen }}" style="width:78px;"></div>
+        <div class="field" {% if limites.permite_libros %}style="background:#fff7ed;border:1.5px solid #fb923c;border-radius:8px;padding:4px 6px;"{% endif %}><label>Img Grande (Bs){% if limites.permite_libros %} <span style="color:#ea580c;font-size:10px;">(Sugerido)</span>{% endif %}</label><input id="in-img-g" name="precio_imagen_grande" value="{{ tarifas.precio_imagen_grande }}" style="width:90px;"></div>
+        {% if limites.permite_libros %}
+          <div class="field" style="background:#eff6ff;border:1.5px solid #60a5fa;border-radius:8px;padding:4px 6px;"><label>Desc. libro desde (hojas) <span style="color:#2563eb;font-size:10px;">(Sugerido)</span></label><input name="umbral_descuento_hojas" value="{{ tarifas.umbral_descuento_hojas or 150 }}" style="width:90px;"></div>
+          <div class="field" style="background:#eff6ff;border:1.5px solid #60a5fa;border-radius:8px;padding:4px 6px;"><label>% Desc. libro <span style="color:#2563eb;font-size:10px;">(Sugerido)</span></label><input name="descuento_libro_pct" value="{{ tarifas.descuento_libro_pct or 0 }}" style="width:74px;"></div>
+        {% endif %}
+        {% if not limites.permite_libros %}
+        <div class="field">
+          <label>Hoja inicial (todas) *</label>
+          <select name="hoja_inicial" id="in-hoja-inicial" style="min-width:145px;">
+            <option value="">-- Elegir hoja --</option>
+            <option value="carta" {% if not mostrar_config_al_entrar and hoja_inicial == 'carta' %}selected{% endif %}>Carta (Letter)</option>
+            <option value="oficio" {% if not mostrar_config_al_entrar and hoja_inicial == 'oficio' %}selected{% endif %}>Oficio (Legal)</option>
+          </select>
+        </div>
+        {% endif %}
+        <div id="cfg-faltantes-msg" style="width:100%;font-size:12px;font-weight:700;color:#dc2626;display:none;"></div>
+        <button type="submit" id="btn-guardar-config">Guardar</button>
+      </form>
+      <form method="post" action="/sincronizar-ahora">
+        <button type="submit" class="btn-sec">Sincronizar</button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<div class="layout-panel">
+  <div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+        <h3 style="margin:0;">Cola de Impresión (Actualiza cada 1s)</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btn-sonido" class="btn-sec btn-sm" title="Alerta sonora al llegar pedido">🔊 Sonido ON</button>
+          <span class="badge b-ok" id="badge-cola">{{ pendientes|length }} pendiente(s)</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Cliente / Archivo</th><th>Detalle</th><th>Cobro</th><th>Acción</th></tr></thead>
+          <tbody id="tbody-pendientes">
+            {% for t in pendientes %}
+            <tr>
+              <td>#{{ t.id }}</td>
+              <td><strong>{{ t.cliente_nombre }}</strong>{% if t.cliente_telefono %} <a href="https://wa.me/{{ t.cliente_telefono|replace('+','')|replace(' ','') }}" target="_blank" title="Avisar por WhatsApp" style="text-decoration:none;font-size:11px;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:99px;font-weight:700;">💬 WA</a>{% endif %}<br><span style="color:#64748b;font-size:12px;">{{ t.archivo_nombre }}</span>{% if t.nota_cliente %}<br><span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:10.5px;margin-top:2px;">📝 {{ t.nota_cliente }}</span>{% endif %}</td>
+              <td>{{ t.hojas }}h × {{ t.copias }}c · {{ t.tipo_impresion|upper }}</td>
+              <td><strong>Bs {{ "%.2f"|format(t.monto_cobrar) }}</strong><br>{% if (t.metodo_pago or "efectivo") == "qr" %}<span class="badge b-warn" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;">Paga con QR</span>{% else %}<span class="badge b-ok">Efectivo</span>{% endif %}</td>
+              <td>
+                <form method="post" action="/trabajos/{{ t.id }}/aceptar" onsubmit="if(this.dataset.enviando)return false;this.dataset.enviando='1';const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.textContent='⏳...';}setTimeout(()=>{delete this.dataset.enviando;if(b){b.disabled=false;b.textContent='Aceptar';}},25000);" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+                  {% if limites.permite_libros %}
+                    <select name="impresora_destino" style="height:28px;font-size:11px;max-width:130px;">
+                      {% for imp in impresoras_habilitadas %}
+                        <option value="{{ imp }}" {% if imp == impresora_activa %}selected{% endif %}>{{ imp }}</option>
+                      {% endfor %}
+                    </select>
+                    <input name="rango_lote" placeholder="Parte ej.1-50" style="width:76px;height:28px;font-size:11px;">
+                    <select name="modo_caras" style="height:28px;font-size:11px;">
+                      <option value="todas">1 cara</option>
+                      <option value="impares">1° Impares</option>
+                      <option value="pares">2° Pares</option>
+                    </select>
+                  {% endif %}
+                  <button type="submit" class="btn-ok btn-sm">Aceptar</button>
+                </form>
+                <div style="display:flex;gap:4px;margin-top:4px;">
+                  <button type="button" class="btn-sec btn-sm" onclick="abrirPreview({{ t.id }}, '{{ t.archivo_nombre|e }}')">👁 Ver</button>
+                  {% if t.estado in ('EN_PROCESO_PARES', 'EN_PROCESO_LOTE') %}
+                    <form method="post" action="/trabajos/{{ t.id }}/finalizar-lote"><button type="submit" class="btn-sec btn-sm">Finalizar</button></form>
+                  {% endif %}
+                  <form method="post" action="/trabajos/{{ t.id }}/rechazar"><button type="submit" class="btn-danger btn-sm">Rechazar</button></form>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align:center;color:#64748b;">Esperando pedidos desde el QR...</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Historial de Trabajos y Ganancias</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Cliente / Archivo</th><th>Hojas</th><th>Ganado</th><th>Estado</th></tr></thead>
+          <tbody id="tbody-historial">
+            {% for h in historial %}
+            <tr>
+              <td>#{{ h.id }}</td>
+              <td><strong>{{ h.cliente_nombre }}</strong> — {{ h.archivo_nombre }}</td>
+              <td>{{ h.hojas * h.copias }}</td>
+              <td>{% if h.estado == 'IMPRESO' %}Bs {{ "%.2f"|format(h.monto_cobrar) }}{% else %}—{% endif %}</td>
+              <td>
+                {% if h.estado == 'IMPRESO' %}<span class="badge b-ok">Impreso</span>
+                {% elif h.estado == 'FALLIDO' %}<span class="badge b-warn">Fallido</span> <form method="post" action="/trabajos/{{ h.id }}/aceptar" style="display:inline;margin-left:4px;"><button type="submit" class="btn-ok btn-sm" style="height:24px;font-size:11px;padding:0 8px;">🔁 Reintentar</button></form>
+                {% else %}<span class="badge b-err">Rechazado</span>{% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align:center;color:#64748b;">Aún no hay historial.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card qr-box">
+    <h3 style="margin-top:0;">Código QR de Autoservicio</h3>
+    <p id="qr-modo-texto" style="font-size:13px;color:#475569;margin:0;">
+      {% if red.nube_disponible %}Modo en línea (Nube){% else %}Modo Portal Cautivo (IP Local){% endif %}
+    </p>
+    <div class="qr-frame">
+      <img id="qr-img" src="/api/qr-svg?url={{ url_qr|urlencode }}" alt="QR Imprime Ya">
+    </div>
+    <div id="qr-url-texto" style="font-size:12px;color:#2563eb;word-break:break-all;margin-bottom:12px;">{{ url_qr }}</div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <a id="qr-descargar" href="/api/qr-svg?url={{ url_qr|urlencode }}" download="QR_{{ sesion.punto_id }}.svg" class="btn btn-orange">Descargar QR</a>
+      <form method="post" action="/imprimir-qr-directo" style="margin:0;">
+        <button type="submit" class="btn-sec">Imprimir QR</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function aplicarPreset(nb, col, img, imgg) {
+  document.getElementById("in-nb").value = nb;
+  document.getElementById("in-color").value = col;
+  document.getElementById("in-img").value = img;
+  document.getElementById("in-img-g").value = imgg;
+}
+
+(function () {
+  const boxEdit = document.getElementById("panel-config-editable");
+  const boxComp = document.getElementById("barra-config-compacta");
+  const formCfg = document.getElementById("form-config-impresora");
+  const btnEditar = document.getElementById("btn-editar-config");
+  const btnOcupado = document.getElementById("btn-ocupado");
+  window._hojaInicialTienda = "{{ hoja_inicial or 'carta' }}";
+  let editandoManual = false;
+  let mostrarAlEntrar = {{ 'true' if (mostrar_config_al_entrar or not (metricas.config_completada or 0)) else 'false' }};
+
+  function validarConfigForm() {
+    const btnG = document.getElementById("btn-guardar-config");
+    const msgF = document.getElementById("cfg-faltantes-msg");
+    const impsBox = document.getElementById("cfg-imps-box");
+    const hojaEl = document.getElementById("in-hoja-inicial");
+    const preciosIds = ["in-nb", "in-color", "in-img", "in-img-g"];
+    const faltan = [];
+
+    const chks = document.querySelectorAll('input[name="impresoras_habilitadas"]');
+    let tieneImp = false;
+    let papelesImpOk = true;
+    if (chks.length) {
+      const marcadas = Array.from(chks).filter(c => c.checked);
+      tieneImp = marcadas.length > 0;
+      Array.from(chks).forEach(c => {
+        const row = c.closest("div");
+        const selPap = row ? row.querySelector(".sel-papel-imp") : null;
+        if (selPap) {
+          if (c.checked) {
+            const okPap = (selPap.value === "ambas" || selPap.value === "carta" || selPap.value === "oficio");
+            selPap.style.border = okPap ? "" : "2px solid #ef4444";
+            selPap.style.background = okPap ? "" : "#fef2f2";
+            if (!okPap) papelesImpOk = false;
+          } else {
+            selPap.style.border = "";
+            selPap.style.background = "";
+          }
+        }
+      });
+    } else {
+      const selImp = document.getElementById("in-imp-unica");
+      tieneImp = !!(selImp && selImp.value.trim());
+    }
+    if (impsBox) impsBox.style.borderColor = tieneImp ? "transparent" : "#ef4444";
+    if (!tieneImp) faltan.push("seleccionar al menos 1 impresora");
+    if (tieneImp && !papelesImpOk) faltan.push("elegir el tipo de hoja en cada impresora activada");
+
+    let preciosOk = true;
+    for (const pid of preciosIds) {
+      const el = document.getElementById(pid);
+      const val = el ? parseFloat(el.value) : 0;
+      const okP = el && el.value.trim() !== "" && !isNaN(val) && val > 0;
+      if (el) {
+        el.style.border = okP ? "" : "2px solid #ef4444";
+        el.style.background = okP ? "" : "#fef2f2";
+      }
+      if (!okP) preciosOk = false;
+    }
+    if (!preciosOk) faltan.push("completar todos los precios (> 0)");
+
+    let hojaOk = true;
+    if (hojaEl) {
+      hojaOk = (hojaEl.value === "carta" || hojaEl.value === "oficio");
+      hojaEl.style.border = hojaOk ? "" : "2px solid #ef4444";
+      hojaEl.style.background = hojaOk ? "" : "#fef2f2";
+      if (!hojaOk) faltan.push("elegir con qué hoja inicia el trabajo (Carta u Oficio)");
+    }
+
+    const todoOk = tieneImp && papelesImpOk && preciosOk && hojaOk;
+    if (btnG) {
+      btnG.disabled = !todoOk;
+      btnG.style.opacity = todoOk ? "1" : "0.45";
+      btnG.style.cursor = todoOk ? "pointer" : "not-allowed";
+    }
+    if (msgF) {
+      msgF.style.display = todoOk ? "none" : "block";
+      msgF.textContent = todoOk ? "" : ("Falta: " + faltan.join(", ") + ".");
+    }
+    return todoOk;
+  }
+
+  function aplicarColapso() {
+    const visible = mostrarAlEntrar || editandoManual;
+    const cardWrap = document.getElementById("card-config-wrap");
+    if (cardWrap) cardWrap.style.display = visible ? "flex" : "none";
+    if (boxEdit) boxEdit.style.display = "block";
+    if (boxComp) boxComp.style.display = "flex";
+    if (visible) validarConfigForm();
+  }
+  const btnCerrarCfg = document.getElementById("btn-cerrar-config");
+  if (btnCerrarCfg) btnCerrarCfg.addEventListener("click", () => { editandoManual = false; mostrarAlEntrar = false; aplicarColapso(); });
+  if (formCfg) {
+    formCfg.addEventListener("input", validarConfigForm);
+    formCfg.addEventListener("change", validarConfigForm);
+    formCfg.addEventListener("submit", (e) => {
+      if (!validarConfigForm()) { e.preventDefault(); return; }
+      editandoManual = false;
+      mostrarAlEntrar = false;
+    });
+  }
+  if (btnEditar) btnEditar.addEventListener("click", () => { editandoManual = true; aplicarColapso(); });
+  aplicarColapso();
+
+  if (btnOcupado) {
+    btnOcupado.addEventListener("click", async () => {
+      const r = await fetch("/toggle-ocupado", { method: "POST" });
+      if (r.ok) {
+        const d = await r.json();
+        btnOcupado.textContent = d.modo_ocupado ? "Mostrador Ocupado (Pausado)" : "Mostrador Disponible";
+        btnOcupado.className = "btn-sm " + (d.modo_ocupado ? "btn-orange" : "btn-sec");
+      }
+    });
+  }
+
+
+
+  const planActual = "{{ limites.plan }}";
+  function renderImpresorasEstado(lista) {
+    const grid = document.getElementById("grid-impresoras-activas");
+    if (!grid || !Array.isArray(lista)) return;
+    grid.innerHTML = lista.map(p => {
+      const pf = p.perfil || {};
+      const tags = [];
+      if (planActual.indexOf("SUSCRIPCION") === 0) {
+        if (pf.papel && pf.papel !== "ambas") tags.push(pf.papel.toUpperCase());
+        if (pf.tipo && pf.tipo !== "ambas") tags.push(pf.tipo === "nb" ? "B/N" : "Color");
+        if (planActual === "SUSCRIPCION_PLUS" && pf.rol && pf.rol !== "general") tags.push(pf.rol === "rapidos" ? "Rápidos" : "Libros");
+      }
+      if (p.soporta_duplex) tags.push("🔄 Dúplex");
+      const cntTxt = planActual === "SUSCRIPCION_PLUS" ? `<span>📄 ${p.hojas_impresas || 0}h</span>` : "";
+      const btnPausaTxt = p.pausada ? "▶ Reanudar" : "⏸ Pausar";
+      const btnPausaCls = p.pausada ? "btn-ok" : "btn-sec";
+      return `
+        <div class="printer-card">
+          <div class="printer-head">
+            <span class="sem-dot sem-${esc(p.semaforo || 'verde')}"></span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(p.nombre)}">${esc(p.nombre)}</span>
+          </div>
+          <div class="printer-meta">
+            <span>${esc(p.etiqueta || 'Lista')}</span>
+            <span>${tags.join(' · ')} ${cntTxt}</span>
+          </div>
+          <div class="printer-actions">
+            <button type="button" class="${btnPausaCls}" onclick="togglePausaImpresora('${esc(p.nombre)}')">${btnPausaTxt}</button>
+            <button type="button" class="btn-orange" onclick="destrabarImpresora('${esc(p.nombre)}')">🧹 Destrabar</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+  window.togglePausaImpresora = async function (nombre) {
+    const r = await fetch("/api/impresora/pausar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ impresora: nombre })
+    });
+    if (r.ok) refrescarEstado();
+  };
+  window.destrabarImpresora = async function (nombre) {
+    const r = await fetch("/api/impresora/destrabar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ impresora: nombre })
+    });
+    if (r.ok) {
+      const d = await r.json();
+      mostrarAvisoMovitek("Impresora", d.mensaje || "Cola destrabada.", "✅");
+      refrescarEstado();
+    }
+  };
+  renderImpresorasEstado({{ impresoras_estado | tojson | safe }});
+
+  let listaPubsLocal = {{ publicidades | tojson | safe }};
+  let pubIdxActual = 0;
+  let pubTimer = null;
+  let ultimoJsonPubs = "";
+
+  function avanzarPublicidad() {
+    if (!listaPubsLocal.length) return;
+    pubIdxActual = (pubIdxActual + 1) % listaPubsLocal.length;
+    renderPublicidadActual();
+  }
+
+  function renderPublicidadActual() {
+    clearTimeout(pubTimer);
+    if (!listaPubsLocal.length) return;
+    if (pubIdxActual >= listaPubsLocal.length) pubIdxActual = 0;
+    const pub = listaPubsLocal[pubIdxActual];
+    const tEl = document.getElementById("pub-punto-titulo");
+    const mEl = document.getElementById("pub-punto-mensaje");
+    const wrapEl = document.getElementById("pub-punto-text-wrap");
+    const mediaBox = document.getElementById("pub-punto-media");
+    const badgeEl = document.getElementById("pub-punto-badge");
+    const uMed = (pub.url_media || "").trim();
+
+    if (badgeEl) {
+      if (listaPubsLocal.length > 1) {
+        badgeEl.style.display = "block";
+        badgeEl.textContent = `${pubIdxActual + 1} / ${listaPubsLocal.length}`;
+      } else {
+        badgeEl.style.display = "none";
+      }
+    }
+
+    if (uMed) {
+      if (wrapEl) wrapEl.style.display = "none";
+      mediaBox.style.display = "flex";
+      const esVideo = /\.(mp4|webm)(\?.*)?$/i.test(uMed);
+      if (esVideo) {
+        const unSolo = listaPubsLocal.length === 1;
+        mediaBox.innerHTML = `<video src="${uMed}" autoplay ${unSolo ? "loop" : ""} muted playsinline></video>`;
+        const vid = mediaBox.querySelector("video");
+        if (vid) {
+          vid.onended = () => { if (listaPubsLocal.length > 1) avanzarPublicidad(); };
+          vid.onerror = () => { if (listaPubsLocal.length > 1) pubTimer = setTimeout(avanzarPublicidad, 4000); };
+        }
+      } else {
+        mediaBox.innerHTML = `<img src="${uMed}" alt="${pub.titulo || 'Publicidad'}">`;
+        if (listaPubsLocal.length > 1) {
+          pubTimer = setTimeout(avanzarPublicidad, 7000);
+        }
+      }
+    } else {
+      mediaBox.style.display = "none";
+      mediaBox.innerHTML = "";
+      if (wrapEl) wrapEl.style.display = "block";
+      if (tEl) tEl.textContent = pub.titulo || "";
+      if (mEl) mEl.textContent = pub.mensaje || "";
+      if (listaPubsLocal.length > 1) {
+        pubTimer = setTimeout(avanzarPublicidad, 7000);
+      }
+    }
+  }
+
+  function actualizarListaPublicidades(nuevaLista) {
+    const sig = JSON.stringify(nuevaLista);
+    if (sig === ultimoJsonPubs) return;
+    ultimoJsonPubs = sig;
+    listaPubsLocal = nuevaLista;
+    pubIdxActual = 0;
+    renderPublicidadActual();
+  }
+  actualizarListaPublicidades(listaPubsLocal);
+
+  let ultimoQr = "";
+  let firmaPendientesAnterior = null;
+  let maxIdVisto = {{ (pendientes|map(attribute='id')|max) if pendientes else 0 }};
+  let sonidoActivo = localStorage.getItem("imprimeya_sonido") !== "0";
+  const btnSonido = document.getElementById("btn-sonido");
+  function actualizarBtnSonido() {
+    if (btnSonido) btnSonido.textContent = sonidoActivo ? "🔊 Sonido ON" : "🔇 Silencio";
+  }
+  actualizarBtnSonido();
+  if (btnSonido) {
+    btnSonido.addEventListener("click", () => {
+      sonidoActivo = !sonidoActivo;
+      localStorage.setItem("imprimeya_sonido", sonidoActivo ? "1" : "0");
+      actualizarBtnSonido();
+      if (sonidoActivo) tocarTimbre();
+    });
+  }
+
+  let audioCtx = null;
+  function tocarTimbre() {
+    if (!sonidoActivo) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const ahora = audioCtx.currentTime;
+      [880, 1174.66].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ahora + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, ahora + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.22, ahora + idx * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ahora + idx * 0.14 + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(ahora + idx * 0.14);
+        osc.stop(ahora + idx * 0.14 + 0.30);
+      });
+    } catch (_) {}
+  }
+
+  window.irSegundoPlano = async function () {
+    try {
+      const r = await fetch("/api/ventana/segundo-plano", { method: "POST" });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        mostrarAvisoMovitek("Segundo plano", d.error || "Minimiza la ventana manualmente desde la barra superior.", "🖥");
+      }
+    } catch (_) {}
+  };
+
+  window.abrirPreview = function (tid, nombre) {
+    const mod = document.getElementById("modal-preview");
+    const tit = document.getElementById("preview-titulo");
+    const body = document.getElementById("preview-cuerpo");
+    tit.textContent = "Vista previa — " + nombre;
+    const url = "/trabajos/" + tid + "/archivo";
+    const ext = String(nombre || "").split(".").pop().toLowerCase();
+    if (["png", "jpg", "jpeg", "webp", "bmp", "gif"].includes(ext)) {
+      body.innerHTML = `<img src="${url}" onerror="this.outerHTML='<div style=\'padding:24px;text-align:center;color:#dc2626;font-weight:700;\'>No se pudo cargar la imagen (archivo vacío o no disponible).</div>'" style="max-width:100%;max-height:68vh;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.15);">`;
+    } else if (ext === "pdf") {
+      body.innerHTML = `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:8px;background:#fff;"></iframe>`;
+    } else if (ext === "txt") {
+      body.innerHTML = `<iframe src="${url}" style="width:100%;height:60vh;border:none;background:#fff;padding:10px;"></iframe>`;
+    } else {
+      body.innerHTML = `<div style="text-align:center;padding:24px;color:#334155;"><strong>Archivo Word (${esc(ext.toUpperCase())})</strong><p style="margin-top:8px;">${esc(nombre)} está listo para enviarse directo a la impresora sin abrir Word.</p></div>`;
+    }
+    mod.style.display = "flex";
+  };
+  window.cerrarPreview = function () {
+    document.getElementById("modal-preview").style.display = "none";
+    document.getElementById("preview-cuerpo").innerHTML = "";
+  };
+
+
+  let ultimoReporteData = null;
+  window.abrirModalReporte = function () {
+    document.getElementById("modal-reporte").style.display = "flex";
+    cargarReporte("hoy");
+  };
+  window.cerrarModalReporte = function () {
+    document.getElementById("modal-reporte").style.display = "none";
+  };
+  window.cargarReporte = async function (periodo) {
+    const desde = document.getElementById("rep-desde").value;
+    const hasta = document.getElementById("rep-hasta").value;
+    const url = `/api/reporte-local?periodo=${encodeURIComponent(periodo)}&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`;
+    const box = document.getElementById("rep-resumen");
+    box.textContent = "Consultando...";
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      const d = await r.json();
+      if (!d.ok) { box.textContent = "No se pudo cargar el reporte."; return; }
+      ultimoReporteData = d;
+      document.getElementById("rep-desde").value = d.desde;
+      document.getElementById("rep-hasta").value = d.hasta;
+      const inv = d.inventario_papel || {};
+      const cont = d.contabilidad || {};
+      const stEl = document.getElementById("rep-stock-badge");
+      if (stEl) {
+        const stH = Number(inv.hojas_stock || 0);
+        const colSt = stH <= 50 ? "#dc2626" : "#0f172a";
+        stEl.innerHTML = `<span style="color:${colSt};">Stock: ${stH} hojas</span> · <span style="color:#64748b;">Dañadas: ${inv.mermas_total || 0}</span>`;
+      }
+      if (document.getElementById("papel-costo-paq") && inv.costo_paquete_bs !== undefined) {
+        document.getElementById("papel-costo-paq").value = inv.costo_paquete_bs;
+      }
+      if (document.getElementById("papel-costo-tinta") && inv.costo_tinta_hoja_bs !== undefined) {
+        document.getElementById("papel-costo-tinta").value = inv.costo_tinta_hoja_bs;
+      }
+      const servHtml = Number(cont.costo_movitek_bs || 0) > 0 ? ` · Serv: Bs ${Number(cont.costo_movitek_bs).toFixed(2)}` : "";
+      box.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+          <div><div style="font-size:11px;color:#64748b;">PERÍODO (${esc(d.origen)})</div><strong>${esc(d.desde)} al ${esc(d.hasta)}</strong></div>
+          <div><div style="font-size:11px;color:#64748b;">HOJAS IMPRESAS</div><strong style="font-size:18px;">${d.hojas}</strong> (${d.pedidos} pedidos)</div>
+          <div><div style="font-size:11px;color:#64748b;">TOTAL COBRADO</div><strong style="font-size:18px;color:#166534;">Bs ${Number(d.cobrado_bs).toFixed(2)}</strong></div>
+          <div><div style="font-size:11px;color:#64748b;">EFECTIVO / QR</div><strong>Ef: Bs ${Number(d.efectivo_bs).toFixed(2)} · QR: Bs ${Number(d.qr_bs).toFixed(2)}</strong></div>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;">
+          <span style="color:#475569;">Costos est.: Papel Bs ${Number(cont.costo_papel_bs || 0).toFixed(2)} + Tinta Bs ${Number(cont.costo_tinta_bs || 0).toFixed(2)}${servHtml} = <strong>Bs ${Number(cont.costo_total_bs || 0).toFixed(2)}</strong></span>
+          <span style="color:#0f766e;font-weight:700;font-size:13px;">Ganancia Neta Est.: Bs ${Number(cont.ganancia_neta_bs || 0).toFixed(2)}</span>
+        </div>`;
+      const tb = document.getElementById("rep-tbody");
+      tb.innerHTML = (d.dias || []).length
+        ? d.dias.map(x => `<tr><td>${esc(x.fecha)}</td><td>${x.pedidos}</td><td>${x.hojas}</td><td><strong>Bs ${Number(x.cobrado_bs).toFixed(2)}</strong></td></tr>`).join("")
+        : '<tr><td colspan="4" style="text-align:center;color:#64748b;">Sin movimientos en este período.</td></tr>';
+    } catch (_) {
+      box.textContent = "Error al consultar el reporte.";
+    }
+  };
+  window.aplicarPresetTintaLocal = function () {
+    const sel = document.getElementById("papel-tinta-preset");
+    const inp = document.getElementById("papel-costo-tinta");
+    if (sel && inp && sel.value !== "custom") inp.value = sel.value;
+  };
+  window.cargarPapelLocal = async function () {
+    const hojas = parseInt(document.getElementById("papel-hojas-add").value || "500", 10);
+    const costo_paquete_bs = parseFloat(document.getElementById("papel-costo-paq").value || "38");
+    const costo_tinta_hoja_bs = parseFloat(document.getElementById("papel-costo-tinta").value || "0.03");
+    const r = await fetch("/api/papel/cargar", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ hojas, hojas_paquete: hojas, costo_paquete_bs, costo_tinta_hoja_bs })
+    });
+    if (r.ok) cargarReporte("hoy");
+  };
+  window.registrarMermaLocal = async function () {
+    const r = await fetch("/api/papel/merma", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ cantidad: 1 })
+    });
+    if (r.ok) cargarReporte("hoy");
+  };
+  window.descargarReporteCsv = function () {
+    if (!ultimoReporteData) return;
+    const d = ultimoReporteData;
+    const rows = ["Fecha,Pedidos,Hojas,Cobrado (Bs)"];
+    (d.dias || []).forEach(x => rows.push(`${x.fecha},${x.pedidos},${x.hojas},${Number(x.cobrado_bs).toFixed(2)}`));
+    rows.push(`TOTAL,${d.pedidos},${d.hojas},${Number(d.cobrado_bs).toFixed(2)}`);
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `reporte_{{ sesion.punto_id }}_${d.desde}_${d.hasta}.csv`;
+    a.click();
+  };
+  window.imprimirReporteLocal = function () {
+    if (!ultimoReporteData) return;
+    const d = ultimoReporteData;
+    const w = window.open("", "_blank", "width=700,height=600");
+    w.document.write(`<html><head><title>Reporte {{ sesion.punto_id }}</title><style>body{font-family:Segoe UI,sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;}</style></head><body><h2>Reporte de Ventas — {{ sesion.punto_nombre }} ({{ sesion.punto_id }})</h2><p><strong>Período:</strong> ${d.desde} al ${d.hasta}</p><p><strong>Hojas trabajadas:</strong> ${d.hojas} (${d.pedidos} pedidos) | <strong>Total cobrado:</strong> Bs ${Number(d.cobrado_bs).toFixed(2)} (Efectivo: Bs ${Number(d.efectivo_bs).toFixed(2)} / QR: Bs ${Number(d.qr_bs).toFixed(2)})</p><table><thead><tr><th>Fecha</th><th>Pedidos</th><th>Hojas</th><th>Cobrado</th></tr></thead><tbody>${(d.dias||[]).map(x=>`<tr><td>${x.fecha}</td><td>${x.pedidos}</td><td>${x.hojas}</td><td>Bs ${Number(x.cobrado_bs).toFixed(2)}</td></tr>`).join("")}</tbody></table></body></html>`);
+    w.document.close();
+    w.print();
+  };
+
+  const _temasPedido = [
+    { head: "#1e3a8a", border: "#1e3a8a", body: "#eff6ff" },
+    { head: "#c2410c", border: "#c2410c", body: "#fff7ed" },
+    { head: "#15803d", border: "#15803d", body: "#f0fdf4" },
+    { head: "#6d28d9", border: "#6d28d9", body: "#f5f3ff" }
+  ];
+  window._pedidoModalMinimizado = false;
+  window._pedidoActualId = null;
+  window._pedidoOcupado = false;
+
+  window.confirmarCambioPapelPedido = function () {
+    if (!window._pedidoActualId) return;
+    window._papelConfirmadoPedidoId = window._pedidoActualId;
+    const pa = document.getElementById("ped-papel-alerta");
+    const btnAc = document.getElementById("ped-btn-aceptar");
+    const btnRe = document.getElementById("ped-btn-rechazar");
+    if (pa) {
+      pa.style.background = "#16a34a";
+      pa.style.borderColor = "#bbf7d0";
+      pa.textContent = "✅ Hoja confirmada — Ya puedes aceptar o rechazar";
+    }
+    if (btnAc) { btnAc.disabled = false; btnAc.style.opacity = "1"; btnAc.style.cursor = "pointer"; }
+    if (btnRe) { btnRe.disabled = false; btnRe.style.opacity = "1"; btnRe.style.cursor = "pointer"; }
+  };
+  window.minimizarModalPedido = function () {
+    window._pedidoModalMinimizado = true;
+    const mod = document.getElementById("modal-pedido-entrante");
+    if (mod) mod.style.display = "none";
+  };
+
+  function actualizarModalPedidoEntrante(d) {
+    const mod = document.getElementById("modal-pedido-entrante");
+    if (!mod) return;
+    const lista = Array.isArray(d.pendientes) ? d.pendientes : [];
+    if (!lista.length) {
+      mod.style.display = "none";
+      window._pedidoActualId = null;
+      return;
+    }
+    if (window._pedidoModalMinimizado) return;
+    const t = lista[0];
+    const cambioId = window._pedidoActualId !== t.id;
+    window._pedidoActualId = t.id;
+
+    const tema = _temasPedido[Math.abs(Number(t.id || 0)) % _temasPedido.length];
+    document.getElementById("ped-card").style.borderColor = tema.border;
+    document.getElementById("ped-head").style.background = tema.head;
+    document.getElementById("ped-body").style.background = tema.body;
+
+    document.getElementById("ped-cola-badge").textContent = `Pedido 1 de ${lista.length} en cola`;
+    const waHtml = (t.cliente_telefono || "").replace(/\D/g, "")
+      ? ` <a href="https://wa.me/${(t.cliente_telefono || "").replace(/\D/g, "")}" target="_blank" style="background:#dcfce7;color:#166534;font-size:12px;padding:2px 8px;border-radius:99px;text-decoration:none;margin-left:6px;">💬 WA</a>`
+      : "";
+    document.getElementById("ped-titulo").innerHTML = `#${t.id} — ${esc(t.cliente_nombre)}${waHtml}`;
+    document.getElementById("ped-archivo").textContent = t.archivo_nombre || "Archivo";
+    document.getElementById("ped-detalle").textContent = `${t.hojas}h × ${t.copias}c · ${String(t.tipo_impresion || "").toUpperCase()} · ${t.tamano_papel || "carta"}`;
+    document.getElementById("ped-monto").textContent = `Bs ${Number(t.monto_cobrar || 0).toFixed(2)}`;
+    document.getElementById("ped-pago-badge").innerHTML = t.metodo_pago === "qr"
+      ? '<span class="badge b-warn" style="background:#ffedd5;color:#9a3412;border:1.5px solid #f97316;font-size:12px;">📱 PAGA CON QR</span>'
+      : '<span class="badge b-ok" style="font-size:12px;">💵 EFECTIVO</span>';
+
+    const pa = document.getElementById("ped-papel-alerta");
+    const btnAc = document.getElementById("ped-btn-aceptar");
+    const btnRe = document.getElementById("ped-btn-rechazar");
+    if (pa) {
+      const pap = String(t.tamano_papel || "carta").trim().toLowerCase();
+      const reqCambio = (pap === "oficio") || (window._hojaInicialTienda === "oficio" && pap === "carta");
+      if (reqCambio) {
+        pa.style.display = "block";
+        const yaConf = (window._papelConfirmadoPedidoId === t.id);
+        if (yaConf) {
+          pa.style.background = "#16a34a";
+          pa.style.borderColor = "#bbf7d0";
+          pa.textContent = `✅ Hoja ${pap.toUpperCase()} confirmada — Ya puedes imprimir o rechazar`;
+        } else {
+          pa.style.background = "#dc2626";
+          pa.style.borderColor = "#fecaca";
+          pa.textContent = `⚠️ EL CLIENTE ESCOGIÓ ${pap.toUpperCase()} — Cambia las hojas y TOCA AQUÍ para confirmar`;
+        }
+        if (btnAc) { btnAc.disabled = !yaConf; btnAc.style.opacity = yaConf ? "1" : "0.42"; btnAc.style.cursor = yaConf ? "pointer" : "not-allowed"; }
+        if (btnRe) { btnRe.disabled = !yaConf; btnRe.style.opacity = yaConf ? "1" : "0.42"; btnRe.style.cursor = yaConf ? "pointer" : "not-allowed"; }
+      } else {
+        pa.style.display = "none";
+        if (btnAc) { btnAc.disabled = false; btnAc.style.opacity = "1"; btnAc.style.cursor = "pointer"; }
+        if (btnRe) { btnRe.disabled = false; btnRe.style.opacity = "1"; btnRe.style.cursor = "pointer"; }
+      }
+    }
+    const nb = document.getElementById("ped-nota-box");
+    if (t.nota_cliente) {
+      nb.style.display = "block";
+      nb.textContent = "⚠️ ATENCIÓN: " + t.nota_cliente;
+    } else {
+      nb.style.display = "none";
+    }
+
+    const impWrap = document.getElementById("ped-imps-wrap");
+    const impSel = document.getElementById("ped-impresora");
+    const carSel = document.getElementById("ped-caras");
+    const imps = Array.isArray(d.impresoras_habilitadas) ? d.impresoras_habilitadas : [];
+    if (d.permite_libros && imps.length && impWrap && impSel) {
+      impWrap.style.display = "block";
+      if (cambioId) {
+        const pre = t.impresora_sugerida || d.metricas.impresora_activa || "";
+        impSel.innerHTML = imps.map(im => `<option value="${esc(im)}" ${im === pre ? "selected" : ""}>${esc(im)}</option>`).join("");
+        if (carSel) {
+          carSel.value = String(t.nota_cliente || "").toLowerCase().includes("doble cara") ? "duplex_auto" : "todas";
+        }
+      }
+    } else if (impWrap) {
+      impWrap.style.display = "none";
+    }
+
+    document.getElementById("ped-btn-ver").onclick = () => abrirPreview(t.id, t.archivo_nombre);
+    if (cambioId) {
+      const bAc = document.getElementById("ped-btn-aceptar");
+      bAc.disabled = false;
+      bAc.textContent = "✅ Aceptar e Imprimir";
+    }
+    mod.style.display = "flex";
+  }
+
+  window.accionModalPedido = async function (tipo) {
+    if (window._pedidoOcupado || !window._pedidoActualId) return;
+    if (tipo === "bloquear" && !confirm("¿Rechazar y bloquear a este remitente por 24 horas?")) return;
+    const tid = window._pedidoActualId;
+    window._pedidoOcupado = true;
+    const bAc = document.getElementById("ped-btn-aceptar");
+    if (bAc) { bAc.disabled = true; bAc.textContent = tipo === "aceptar" ? "⏳ Imprimiendo..." : "⏳ Procesando..."; }
+    try {
+      let url = `/trabajos/${tid}/aceptar`;
+      const fd = new FormData();
+      if (tipo === "aceptar") {
+        const impSel = document.getElementById("ped-impresora");
+        const carSel = document.getElementById("ped-caras");
+        if (impSel && impSel.value) fd.append("impresora_destino", impSel.value);
+        if (carSel && carSel.value) fd.append("modo_caras", carSel.value);
+      } else if (tipo === "rechazar") {
+        url = `/trabajos/${tid}/rechazar`;
+      } else {
+        url = `/trabajos/${tid}/bloquear-ip`;
+      }
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 50000);
+      const rAcc = await fetch(url, {
+        method: "POST",
+        body: fd,
+        headers: { "X-Requested-With": "fetch" },
+        signal: ctrl.signal,
+      });
+      clearTimeout(tm);
+      const ct = rAcc.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const jAcc = await rAcc.json();
+        if (!rAcc.ok || jAcc.ok === false) {
+          mostrarAvisoMovitek("No se pudo imprimir", jAcc.error || "Revisa la impresora y vuelve a intentar.", "⚠️");
+        }
+      }
+      window._pedidoActualId = null;
+      await refrescarEstado();
+    } catch (eAcc) {
+      const esTimeout = eAcc && eAcc.name === "AbortError";
+      mostrarAvisoMovitek(
+        "Tiempo agotado",
+        esTimeout ? "La impresora tardó demasiado en responder. Se liberaron los botones para reintentar." : "Error al procesar el pedido.",
+        "⚠️"
+      );
+    } finally {
+      window._pedidoOcupado = false;
+      if (bAc) { bAc.disabled = false; bAc.textContent = "✅ Aceptar e Imprimir"; }
+    }
+  };
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  async function refrescarEstado() {
+    try {
+      const res = await fetch("/api/estado", { cache: "no-store" });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d.ok) return;
+
+      document.getElementById("stat-hojas").textContent = d.metricas.total_hojas_impresas;
+      document.getElementById("stat-ganado").textContent = "Bs " + Number(d.metricas.total_cobrado_bs).toFixed(2);
+      if (btnOcupado && typeof d.modo_ocupado === "boolean") {
+        btnOcupado.textContent = d.modo_ocupado ? "Mostrador Ocupado (Pausado)" : "Mostrador Disponible";
+        btnOcupado.className = "btn-sm " + (d.modo_ocupado ? "btn-orange" : "btn-sec");
+      }
+      if (d.hoja_inicial) window._hojaInicialTienda = d.hoja_inicial;
+      const editVisible = boxEdit && boxEdit.style.display !== "none";
+      const focoEnForm = formCfg && formCfg.contains(document.activeElement);
+      if (!editVisible && !editandoManual && !focoEnForm && d.tarifas) {
+        if (document.getElementById("in-nb")) document.getElementById("in-nb").value = d.tarifas.precio_hoja;
+        if (document.getElementById("in-color")) document.getElementById("in-color").value = d.tarifas.precio_color;
+        if (document.getElementById("in-img")) document.getElementById("in-img").value = d.tarifas.precio_imagen;
+        if (document.getElementById("in-img-g")) document.getElementById("in-img-g").value = d.tarifas.precio_imagen_grande;
+      }
+      const plTit = document.getElementById("plan-titulo");
+      const plVal = document.getElementById("plan-valor");
+      const plSub = document.getElementById("plan-sub");
+      const tpNow = String(d.metricas.tipo_plan || "COMISION").toUpperCase();
+      if (tpNow && tpNow !== planActual && !window._recargaPlanPendiente) {
+        const avAb = document.getElementById("modal-aviso-movitek")?.style.display === "flex";
+        const pedAb = document.getElementById("modal-pedido-entrante")?.style.display === "flex";
+        if (!editandoManual && !avAb && !pedAb) {
+          window._recargaPlanPendiente = true;
+          location.reload();
+          return;
+        }
+      }
+      if (plTit && plVal && plSub) {
+        const tp = tpNow;
+        if (tp.indexOf("SUSCRIPCION") === 0) {
+          plTit.textContent = tp === "SUSCRIPCION_PLUS" ? "Plan Plus" : "Plan Pro";
+          plVal.textContent = "Bs " + Number(d.plan_costo_bs || 0).toFixed(2);
+          plSub.textContent = d.plan_expira ? ("Vence: " + d.plan_expira) : "Suscripción mensual";
+        } else {
+          plTit.textContent = "Crédito de Impresión";
+          plVal.textContent = "Bs " + Number(d.metricas.credito_disponible || 0).toFixed(2);
+          plSub.textContent = "Saldo recarga: Bs " + Number(d.metricas.saldo_pagado || 0).toFixed(2);
+        }
+      }
+      document.getElementById("stat-red").innerHTML = d.red.nube_disponible
+        ? '<span class="badge b-ok">En línea (Nube)</span>'
+        : '<span class="badge b-warn">Sin internet (Portal Cautivo)</span>';
+
+      if (d.impresoras_estado) renderImpresorasEstado(d.impresoras_estado);
+      document.getElementById("badge-cola").textContent = d.pendientes.length + " pendiente(s)";
+
+      const nuevoMaxId = d.pendientes.reduce((m, x) => Math.max(m, Number(x.id || 0)), 0);
+      if (nuevoMaxId > maxIdVisto) {
+        window._pedidoModalMinimizado = false;
+      }
+      actualizarModalPedidoEntrante(d);
+      if (nuevoMaxId > maxIdVisto) {
+        maxIdVisto = nuevoMaxId;
+        tocarTimbre();
+      }
+      const firmaActual = d.pendientes.map(t => `${t.id}:${t.estado}`).join("|");
+      if (firmaActual !== firmaPendientesAnterior) {
+        firmaPendientesAnterior = firmaActual;
+        const tbPend = document.getElementById("tbody-pendientes");
+        const impList = Array.isArray(d.impresoras_habilitadas) ? d.impresoras_habilitadas : [];
+        const impAct = d.metricas.impresora_activa || "";
+        tbPend.innerHTML = d.pendientes.length === 0
+          ? '<tr><td colspan="5" style="text-align:center;color:#64748b;">Esperando pedidos desde el QR...</td></tr>'
+          : d.pendientes.map(t => {
+              const impPre = t.impresora_sugerida || impAct;
+              const sugHtml = (d.permite_libros && t.razon_sugerida) ? `<span class="sug-tag">✨ ${esc(t.razon_sugerida)}</span>` : "";
+              const selImps = d.permite_libros
+                ? `<select name="impresora_destino" style="height:28px;font-size:11px;max-width:135px;">${impList.map(im => `<option value="${esc(im)}" ${im === impPre ? "selected" : ""}>${esc(im)}</option>`).join("")}</select>
+                   <input name="rango_lote" placeholder="Parte ej.1-50" style="width:76px;height:28px;font-size:11px;">
+                   <select name="modo_caras" style="height:28px;font-size:11px;"><option value="todas">1 cara</option><option value="impares">1° Impares</option><option value="pares">2° Pares</option></select>`
+                : "";
+              const btnFin = (t.estado === "EN_PROCESO_PARES" || t.estado === "EN_PROCESO_LOTE")
+                ? `<form method="post" action="/trabajos/${t.id}/finalizar-lote"><button type="submit" class="btn-sec btn-sm">Finalizar</button></form>`
+                : "";
+              return `
+              <tr>
+                <td>#${t.id}</td>
+                <td><strong>${esc(t.cliente_nombre)}</strong>${(t.cliente_telefono || "").replace(/\D/g, "") ? ` <a href="https://wa.me/${(t.cliente_telefono || "").replace(/\D/g, "")}" target="_blank" title="Avisar por WhatsApp" style="text-decoration:none;font-size:11px;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:99px;font-weight:700;">💬 WA</a>` : ""}<br><span style="color:#64748b;font-size:12px;">${esc(t.archivo_nombre)}</span>${t.nota_cliente ? `<br><span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:10.5px;margin-top:2px;">📝 ${esc(t.nota_cliente)}</span>` : ""}</td>
+                <td>${t.hojas}h × ${t.copias}c · ${esc(t.tipo_impresion).toUpperCase()} · ${esc(t.tamano_papel || "carta")}<br>${sugHtml}</td>
+                <td><strong>Bs ${Number(t.monto_cobrar).toFixed(2)}</strong><br>${t.metodo_pago === "qr" ? '<span class="badge b-warn" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;">Paga con QR</span>' : '<span class="badge b-ok">Efectivo</span>'}</td>
+                <td>
+                  <form method="post" action="/trabajos/${t.id}/aceptar" onsubmit="if(this.dataset.enviando)return false;this.dataset.enviando='1';const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.textContent='⏳...';}setTimeout(()=>{delete this.dataset.enviando;if(b){b.disabled=false;b.textContent='Aceptar';}},25000);" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+                    ${selImps}
+                    <button type="submit" class="btn-ok btn-sm">Aceptar</button>
+                  </form>
+                  <div style="display:flex;gap:4px;margin-top:4px;">
+                    <button type="button" class="btn-sec btn-sm" onclick="abrirPreview(${t.id}, '${esc(t.archivo_nombre)}')">👁 Ver</button>
+                    ${btnFin}
+                    <form method="post" action="/trabajos/${t.id}/rechazar"><button type="submit" class="btn-danger btn-sm">Rechazar</button></form>
+                    <form method="post" action="/trabajos/${t.id}/bloquear-ip" onsubmit="return confirm('¿Rechazar y bloquear a este remitente por 24 horas?');"><button type="submit" class="btn-sec btn-sm" title="Bloquear remitente 24h">🚫 24h</button></form>
+                  </div>
+                </td>
+              </tr>`;
+            }).join("");
+      }
+
+      const tbHist = document.getElementById("tbody-historial");
+      if (d.historial.length > 0) {
+        tbHist.innerHTML = d.historial.map(h => `
+          <tr>
+            <td>#${h.id}</td>
+            <td><strong>${esc(h.cliente_nombre)}</strong> — ${esc(h.archivo_nombre)}</td>
+            <td>${h.hojas * h.copias}</td>
+            <td>${h.estado === "IMPRESO" ? "Bs " + Number(h.monto_cobrar).toFixed(2) : "—"}</td>
+            <td>${h.estado === "IMPRESO" ? '<span class="badge b-ok">Impreso</span>' : (h.estado === "FALLIDO" ? `<span class="badge b-warn">Fallido</span> <form method="post" action="/trabajos/${h.id}/aceptar" style="display:inline;margin-left:4px;"><button type="submit" class="btn-ok btn-sm" style="height:24px;font-size:11px;padding:0 8px;">🔁 Reintentar</button></form>` : '<span class="badge b-err">Rechazado</span>')}</td>
+          </tr>`).join("");
+      }
+
+      if (d.url_qr_activa && d.url_qr_activa !== ultimoQr) {
+        ultimoQr = d.url_qr_activa;
+        const enc = encodeURIComponent(d.url_qr_activa);
+        document.getElementById("qr-img").src = "/api/qr-svg?url=" + enc;
+        document.getElementById("qr-descargar").href = "/api/qr-svg?url=" + enc;
+        document.getElementById("qr-url-texto").textContent = d.url_qr_activa;
+        document.getElementById("qr-modo-texto").textContent = d.red.nube_disponible ? "Modo en línea (Nube)" : "Modo Portal Cautivo (IP Local)";
+      }
+      const listaPubs = (d.publicidades && d.publicidades.length) ? d.publicidades : (d.publicidad ? [d.publicidad] : []);
+      if (listaPubs.length) {
+        actualizarListaPublicidades(listaPubs);
+      }
+      const bannerExp = document.getElementById("banner-expiracion");
+      const bannerExpTxt = document.getElementById("banner-expiracion-texto");
+      if (bannerExp && bannerExpTxt) {
+        if (d.aviso_expiracion) {
+          bannerExpTxt.textContent = d.aviso_expiracion;
+          bannerExp.style.display = "block";
+        } else {
+          bannerExp.style.display = "none";
+        }
+      }
+      const modalSusp = document.getElementById("modal-suspendido");
+      const modalSuspTxt = document.getElementById("modal-suspendido-texto");
+      if (modalSusp && modalSuspTxt) {
+        if (d.suspendido) {
+          modalSuspTxt.textContent = d.motivo_suspension || "Tu plan ha expirado. Contacte con MoviTek para reactivar.";
+          modalSusp.style.display = "flex";
+        } else {
+          modalSusp.style.display = "none";
+        }
+      }
+    } catch (_) {}
+  }
+  let _tickHidden = 0; setInterval(() => { if (document.hidden) { _tickHidden = (_tickHidden + 1) % 5; if (_tickHidden !== 0) return; } refrescarEstado(); }, 1000);
+})();
+</script>
+<div id="modal-pago-movitek" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.82);z-index:9998;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;color:#0f172a;">Recargar / Renovar Plan</h3>
+      <button type="button" class="btn-sec btn-sm" onclick="cerrarModalPago()">✕</button>
+    </div>
+    <div id="pago-form-box">
+      <label style="font-size:12px;display:block;margin-bottom:8px;font-weight:700;color:#1e293b;">¿Qué deseas hacer?
+        <select id="pago-tipo" onchange="actualizarModoPago()" style="width:100%;height:38px;margin-top:4px;font-weight:600;">
+          {% if limites.plan.startswith('SUSCRIPCION') %}
+            <option value="RENOVACION">Renovar {{ 'Plan Plus (Bs 200/mes · 10 imp.)' if limites.plan == 'SUSCRIPCION_PLUS' else 'Plan Pro (Bs 100/mes · 5 imp.)' }}</option>
+            {% if limites.plan != 'SUSCRIPCION_PLUS' %}
+              <option value="UPGRADE_PLUS">Subir a Plan Plus (Bs 200/mes · 10 imp.)</option>
+            {% endif %}
+          {% else %}
+            <option value="RECARGA">Recargar Saldo (Plan Básico)</option>
+            <option value="UPGRADE_PRO">Cambiar a Plan Pro (Bs 100/mes · 5 imp.)</option>
+            <option value="UPGRADE_PLUS">Cambiar a Plan Plus (Bs 200/mes · 10 imp.)</option>
+          {% endif %}
+        </select>
+      </label>
+      <div id="pago-bonos-wrap" style="{% if limites.plan.startswith('SUSCRIPCION') %}display:none;{% endif %}">
+        <p style="font-size:12px;color:#334155;margin:0 0 6px;">Bonos automáticos desde Bs 20:</p>
+        <div id="pago-bonos-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='20'">Bs 20 (+5%)</button>
+          <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='50'">Bs 50 (+8%)</button>
+          <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='100'">Bs 100 (+10%)</button>
+          <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='200'">Bs 200 (+12%)</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <label style="font-size:12px;">Monto a transferir (Bs)<input id="pago-monto" type="number" value="{{ '%.0f'|format(metricas.plan_costo_bs or (200 if limites.plan == 'SUSCRIPCION_PLUS' else 100)) if limites.plan.startswith('SUSCRIPCION') else '50' }}" {% if limites.plan.startswith('SUSCRIPCION') %}disabled style="width:100%;height:36px;font-weight:700;background:#f1f5f9;color:#475569;pointer-events:none;"{% else %}style="width:100%;height:36px;font-weight:700;"{% endif %}></label>
+        <label id="pago-dias-wrap" style="font-size:12px;{% if not limites.plan.startswith('SUSCRIPCION') %}display:none;{% endif %}">Días<input id="pago-dias" type="number" value="30" disabled style="width:100%;height:36px;background:#f1f5f9;font-weight:700;color:#475569;pointer-events:none;"></label>
+      </div>
+      <div id="pago-qr-box" style="text-align:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div id="pago-banco-info" style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;">Cargando QR de pago...</div>
+        <img id="pago-qr-img" src="" alt="QR MoviTek" style="max-height:190px;display:none;margin:0 auto;border-radius:8px;">
+      </div>
+      <label style="font-size:12px;display:block;margin-bottom:10px;">N° de comprobante / Nombre titular que transfirió<input id="pago-ref" placeholder="Ej. Comprobante 84920 - Juan Pérez" style="width:100%;height:36px;"></label>
+      <button type="button" class="btn-ok" style="width:100%;" onclick="enviarSolicitudPago()">✅ Ya transferí — Solicitar aprobación</button>
+    </div>
+    <div id="pago-espera-box" style="display:none;text-align:center;padding:16px 6px;">
+      <div style="font-size:28px;margin-bottom:6px;">⏳</div>
+      <strong style="color:#0f172a;">Solicitud enviada a MoviTek</strong>
+      <p id="pago-espera-txt" style="font-size:13px;color:#475569;">Verificando confirmación por Telegram (espera máx. 6:00)...</p>
+      <button type="button" class="btn-sec btn-sm" onclick="cerrarModalPago()">Cerrar y esperar en segundo plano</button>
+    </div>
+  </div>
+</div>
+<script>
+let timerPagoEspera = null;
+async function abrirModalPago() {
+  actualizarModoPago();
+  document.getElementById("modal-pago-movitek").style.display = "flex";
+  document.getElementById("pago-form-box").style.display = "block";
+  document.getElementById("pago-espera-box").style.display = "none";
+  try {
+    const r = await fetch("/api/local/config-cobro");
+    if (r.ok) {
+      const d = await r.json();
+      document.getElementById("pago-banco-info").textContent = d.banco_info || "Transferencia QR · MoviTek";
+      const im = document.getElementById("pago-qr-img");
+      if (d.bonos) {
+        const bWrap = document.getElementById("pago-bonos-btns");
+        if (bWrap) {
+          bWrap.innerHTML = `
+            <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='20'">Bs 20 (+${d.bonos.b20}%)</button>
+            <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='50'">Bs 50 (+${d.bonos.b50}%)</button>
+            <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='100'">Bs 100 (+${d.bonos.b100}%)</button>
+            <button type="button" class="btn-sec btn-sm" onclick="document.getElementById('pago-monto').value='200'">Bs 200 (+${d.bonos.b200}%)</button>
+          `;
+        }
+      }
+      if (d.qr_cobro_url) { im.src = d.qr_cobro_url; im.style.display = "block"; }
+      else { im.style.display = "none"; }
+    }
+  } catch (_) {}
+}
+function actualizarModoPago() {
+  const tipo = document.getElementById("pago-tipo").value;
+  const bonosWrap = document.getElementById("pago-bonos-wrap");
+  const diasWrap = document.getElementById("pago-dias-wrap");
+  const montoEl = document.getElementById("pago-monto");
+  const diasEl = document.getElementById("pago-dias");
+  diasEl.value = "30";
+  const dias = 30;
+  if (tipo === "RECARGA") {
+    bonosWrap.style.display = "block";
+    diasWrap.style.display = "none";
+    montoEl.disabled = false;
+    montoEl.style.pointerEvents = "auto";
+    montoEl.style.background = "#fff";
+    if (!montoEl.value || montoEl.value === "100" || montoEl.value === "200") montoEl.value = "50";
+  } else {
+    bonosWrap.style.display = "none";
+    diasWrap.style.display = "block";
+    montoEl.disabled = true;
+    montoEl.style.pointerEvents = "none";
+    montoEl.style.background = "#f1f5f9";
+    const basePlan = tipo === "UPGRADE_PLUS" ? 200 : (tipo === "UPGRADE_PRO" ? 100 : {{ metricas.plan_costo_bs or (200 if limites.plan == 'SUSCRIPCION_PLUS' else 100) }});
+    montoEl.value = Math.round(dias >= 30 ? basePlan * (dias / 30.0) : basePlan);
+  }
+}
+function cerrarModalPago() {
+  document.getElementById("modal-pago-movitek").style.display = "none";
+  clearInterval(timerPagoEspera);
+}
+async function enviarSolicitudPago() {
+  const payload = {
+    tipo_solicitud: document.getElementById("pago-tipo").value,
+    monto_bs: parseFloat(document.getElementById("pago-monto").value || "50"),
+    dias: parseInt(document.getElementById("pago-dias").value || "30", 10),
+    referencia: document.getElementById("pago-ref").value.trim()
+  };
+  const r = await fetch("/api/local/solicitar-pago", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (!r.ok || !d.ok) { mostrarAvisoMovitek("No se pudo enviar", d.error || "No se pudo enviar la solicitud.", "⚠️"); return; }
+  document.getElementById("pago-form-box").style.display = "none";
+  document.getElementById("pago-espera-box").style.display = "block";
+  let seg = 360;
+  clearInterval(timerPagoEspera);
+  timerPagoEspera = setInterval(async () => {
+    seg -= 5;
+    const min = Math.floor(Math.max(0, seg) / 60), s = Math.max(0, seg) % 60;
+    document.getElementById("pago-espera-txt").textContent = `Esperando confirmación de MoviTek (${min}:${String(s).padStart(2,'0')})...`;
+    try {
+      const rs = await fetch(`/api/local/solicitud-estado/${d.solicitud_id}`);
+      if (rs.ok) {
+        const ds = await rs.json();
+        if (ds.estado === "APROBADA") {
+          clearInterval(timerPagoEspera);
+          cerrarModalPago();
+          mostrarAvisoMovitek("¡Pago confirmado!", "Tu saldo o plan ya se actualizó correctamente.", "✅", () => location.reload());
+        } else if (ds.estado === "RECHAZADA") {
+          clearInterval(timerPagoEspera);
+          cerrarModalPago();
+          mostrarAvisoMovitek("Solicitud rechazada", "Verifica tu comprobante con MoviTek.", "❌");
+        }
+      }
+    } catch (_) {}
+    if (seg <= 0) { clearInterval(timerPagoEspera); }
+  }, 5000);
+}
+</script>
+
+
+<div id="modal-aviso-movitek" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:10010;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;max-width:400px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.35);text-align:center;">
+    <div id="aviso-mv-icono" style="font-size:34px;margin-bottom:8px;">✅</div>
+    <h3 id="aviso-mv-titulo" style="margin:0 0 8px;color:#0f172a;font-size:17px;">MoviTek</h3>
+    <p id="aviso-mv-texto" style="margin:0 0 18px;color:#475569;font-size:14px;line-height:1.45;"></p>
+    <button type="button" id="aviso-mv-btn" class="btn-ok" style="min-width:130px;">Aceptar</button>
+  </div>
+</div>
+<script>
+function mostrarAvisoMovitek(titulo, texto, icono = "✅", alCerrar = null) {
+  document.getElementById("aviso-mv-icono").textContent = icono;
+  document.getElementById("aviso-mv-titulo").textContent = titulo;
+  document.getElementById("aviso-mv-texto").textContent = texto;
+  const mod = document.getElementById("modal-aviso-movitek");
+  const btn = document.getElementById("aviso-mv-btn");
+  btn.onclick = () => {
+    mod.style.display = "none";
+    if (typeof alCerrar === "function") alCerrar();
+  };
+  mod.style.display = "flex";
+}
+</script>
+
+{% endblock %}

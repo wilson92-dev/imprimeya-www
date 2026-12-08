@@ -1,0 +1,354 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; }
+
+.qr-topbar {
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+  color: #ffffff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 3px solid #f97316; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+}
+.qr-brand-left { display: flex; align-items: center; gap: 10px; }
+.qr-logo-box {
+  width: 38px; height: 38px; border-radius: 10px; background: #f97316; color: #ffffff;
+  font-weight: 900; font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+.qr-title { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.qr-subtitle { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+.qr-punto-pill {
+  background: #0f172a; border: 2px solid #f97316; color: #ffffff;
+  font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+}
+
+.qr-wrap { max-width: 540px; margin: 14px auto; padding: 0 12px 32px; }
+.stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.step-pill {
+  text-align: center; font-size: 12px; font-weight: 700; padding: 8px 4px;
+  border-radius: 999px; background: #ffffff; border: 2px solid #cbd5e1; color: #475569; cursor: pointer;
+}
+.step-pill.done { border-color: #f97316; color: #9a3412; background: #fff7ed; }
+.step-pill.active { background: #1e3a8a; border-color: #1e3a8a; color: #ffffff; }
+
+.card {
+  background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+  padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.cliente-chip {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #eff6ff; border: 1px solid #93c5fd; border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 14px; font-size: 14px;
+}
+.btn-mini {
+  height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px solid #1e3a8a;
+  background: #ffffff; color: #1e3a8a; font-weight: 700; font-size: 12px; cursor: pointer;
+}
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; height: 42px; padding: 0 12px; border: 1.5px solid #cbd5e1;
+  border-radius: 10px; font-size: 15px; background: #ffffff; color: #0f172a;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.mode-card {
+  border: 2px solid #cbd5e1; background: #ffffff; border-radius: 14px;
+  padding: 16px 10px; text-align: center; cursor: pointer;
+}
+.mode-card.active { border-color: #f97316; background: #fff7ed; }
+.mode-icon { font-size: 28px; line-height: 1.1; margin-bottom: 6px; }
+.mode-title { font-size: 15px; font-weight: 800; color: #0f172a; }
+.mode-desc { font-size: 12px; color: #64748b; margin-top: 3px; }
+
+.dropzone {
+  display: block; margin-top: 14px; border: 2px dashed #2563eb; background: #eff6ff;
+  border-radius: 14px; padding: 20px 14px; text-align: center; cursor: pointer;
+}
+.dropzone-title { font-size: 15px; font-weight: 800; color: #1e3a8a; }
+.dropzone-sub { font-size: 12px; color: #475569; margin-top: 4px; }
+.file-status {
+  margin-top: 12px; background: #f8fafc; border-left: 4px solid #f97316;
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #334155;
+}
+
+.nav-btns { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 14px; }
+.btn-back {
+  height: 44px; border-radius: 12px; border: 2px solid #0f172a;
+  background: #ffffff; color: #0f172a; font-weight: 800; font-size: 14px; cursor: pointer;
+}
+.btn-next, .btn-submit {
+  width: 100%; height: 44px; border: none; border-radius: 12px;
+  background: #f97316; color: #ffffff; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.btn-next:disabled, .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-editor-open {
+  width: 100%; height: 44px; border: 2px solid #2563eb; border-radius: 12px;
+  background: #eff6ff; color: #1e3a8a; font-size: 14px; font-weight: 800; cursor: pointer; margin-bottom: 10px;
+}
+
+.editor-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+.preview-thumb-sheet {
+  display: block; max-width: 100%; max-height: 220px; margin: 0 auto;
+  border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer;
+}
+
+/* EDITOR TIPO CANVA EN PANTALLA COMPLETA */
+.canva-modal {
+  display: none; position: fixed; inset: 0; z-index: 9999;
+  background: #e2e8f0; color: #0f172a; flex-direction: column;
+}
+.canva-modal.open { display: flex; }
+.canva-top {
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+  color: #ffffff; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid #f97316;
+}
+.canva-top-actions { display: flex; gap: 8px; align-items: center; }
+.canva-icon-btn {
+  height: 34px; min-width: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.12);
+  color: #ffffff; font-weight: 800; font-size: 14px; cursor: pointer;
+}
+.canva-done-btn {
+  height: 34px; padding: 0 14px; border-radius: 999px; border: none;
+  background: #f97316; color: #ffffff; font-weight: 800; font-size: 13px; cursor: pointer;
+}
+.canva-stage {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 0; overflow: hidden; background: #cbd5e1; touch-action: none; position: relative;
+}
+.canva-stage canvas {
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  max-width: 100%; max-height: 100%; background: #ffffff;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.25); border-radius: 4px;
+}
+
+.canva-sheet {
+  background: #ffffff; border-top-left-radius: 18px; border-top-right-radius: 18px;
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.14); padding: 6px 12px 6px;
+}
+.canva-sheet-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; margin-bottom: 6px;
+}
+.canva-link-btn { background: none; border: none; color: #2563eb; font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px; }
+.canva-auto-btn {
+  width: 100%; height: 32px; border: none; border-radius: 8px;
+  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
+  color: #ffffff; font-weight: 800; font-size: 12px; cursor: pointer; margin-bottom: 6px;
+}
+.canva-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.canva-pill {
+  flex: 0 0 auto; height: 29px; padding: 0 10px; border-radius: 999px;
+  border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.canva-pill.active { border-color: #f97316; background: #fff7ed; color: #9a3412; }
+
+.canva-tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 150px; overflow-y: auto; }
+.canva-tpl-card {
+  border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 8px 6px; text-align: center;
+  background: #f8fafc; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.canva-tpl-card.active { border-color: #f97316; background: #fff7ed; color: #9a3412; }
+
+.canva-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; }
+.thumb-item { position: relative; flex: 0 0 auto; }
+.thumb-item img { height: 54px; width: 54px; object-fit: cover; border-radius: 8px; border: 2px solid #cbd5e1; cursor: pointer; display: block; }
+.thumb-item.selected img { border-color: #f97316; }
+.thumb-del {
+  position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 999px;
+  border: none; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+
+.canva-bottom-nav {
+  background: #ffffff; border-top: 1px solid #e2e8f0;
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px 6px;
+}
+.canva-tab {
+  background: none; border: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: #475569; font-size: 11px; font-weight: 700; cursor: pointer; padding: 4px 0;
+}
+.canva-tab.active { color: #f97316; }
+.canva-tab span.ico { font-size: 18px; }
+
+.pay-choice {
+  border: 2px solid #cbd5e1; background: #ffffff; border-radius: 12px;
+  padding: 12px 10px; text-align: center; font-weight: 800; font-size: 14px; color: #0f172a; cursor: pointer;
+}
+.pay-choice.active { border-color: #2563eb; background: #eff6ff; color: #1e3a8a; }
+
+.total-box {
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+  color: #ffffff; border: 1px solid #2563eb; border-radius: 12px; padding: 14px; margin: 12px 0;
+}
+.alert-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; font-weight: 600; font-size: 13px; }
+.promo-end { margin-top: 14px; background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 12px; padding: 14px; text-align: center; }
+.promo-end img, .promo-end video { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 8px; }
+
+@keyframes pulsoDestello {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); border-color: #f97316; background: #fff7ed; }
+  50% { box-shadow: 0 0 0 7px rgba(249, 115, 22, 0); border-color: #ea580c; background: #ffedd5; }
+}
+.tam-destello {
+  animation: pulsoDestello 1.35s infinite;
+  border-width: 2px !important;
+}
+.tam-aviso {
+  font-size: 11px; font-weight: 700; color: #ea580c; margin-top: 4px;
+}
+.canva-tam-group {
+  display: inline-flex; background: rgba(255,255,255,0.14); border-radius: 8px; padding: 2px; gap: 2px;
+}
+.canva-tam-btn {
+  border: none; background: transparent; color: #cbd5e1; font-size: 11px; font-weight: 800;
+  padding: 3px 8px; border-radius: 6px; cursor: pointer;
+}
+.canva-tam-btn.active {
+  background: #f97316; color: #ffffff;
+}
+.canva-toast {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88); color: #ffffff; font-size: 12px; font-weight: 700;
+  padding: 6px 14px; border-radius: 999px; pointer-events: none; opacity: 0;
+  transition: opacity 0.2s ease; z-index: 20; white-space: nowrap;
+}
+.canva-toast.show { opacity: 1; }
+
+/* === v2.42 UX Guiada Nivel Niño + Fotocopia/Carnet === */
+@keyframes guiaPulso {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); border-color: #f97316; }
+  50% { box-shadow: 0 0 0 8px rgba(249, 115, 22, 0); border-color: #ea580c; }
+}
+.guia-pulso {
+  animation: guiaPulso 1.35s infinite !important;
+  position: relative;
+}
+.dropzone.guia-pulso {
+  background: #fff7ed !important;
+  border-color: #f97316 !important;
+  border-width: 2.5px !important;
+}
+.dropzone.dz-lista {
+  background: #f0fdf4 !important;
+  border-color: #16a34a !important;
+  border-style: solid !important;
+}
+.btn-next.btn-apagado {
+  background: #94a3b8 !important;
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.stepper-num {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px;
+  padding: 4px 8px; height: 48px;
+}
+.stepper-btn {
+  width: 38px; height: 38px; border-radius: 10px; border: none;
+  background: #1e3a8a; color: #ffffff; font-size: 20px; font-weight: 800;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.stepper-val {
+  font-size: 18px; font-weight: 800; color: #0f172a; min-width: 36px; text-align: center;
+}
+.choice-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;
+}
+.choice-pill {
+  padding: 11px 10px; border-radius: 12px; border: 2px solid #cbd5e1;
+  background: #ffffff; color: #0f172a; font-size: 13.5px; font-weight: 700;
+  cursor: pointer; text-align: center; transition: all 0.15s ease;
+}
+.choice-pill.active {
+  border-color: #1e3a8a; background: #eff6ff; color: #1e3a8a;
+}
+.img-path-cards {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
+}
+.img-path-btn {
+  padding: 14px 10px; border-radius: 14px; border: 2px solid #cbd5e1;
+  background: #ffffff; cursor: pointer; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.img-path-btn.primary-path {
+  border-color: #16a34a; background: #f0fdf4; color: #166534;
+}
+.img-path-btn.edit-path {
+  border-color: #2563eb; background: #eff6ff; color: #1e3a8a;
+}
+.scan-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px;
+}
+.scan-item {
+  position: relative; border: 1.5px solid #cbd5e1; border-radius: 10px;
+  overflow: hidden; background: #f8fafc; padding: 4px; text-align: center;
+}
+.scan-item img {
+  width: 100%; height: 90px; object-fit: contain; display: block; background: #fff; border-radius: 6px;
+}
+.scan-item .scan-num {
+  font-size: 11px; font-weight: 800; color: #1e3a8a; margin-top: 3px;
+}
+.scan-item .scan-del {
+  position: absolute; top: 3px; right: 3px; width: 22px; height: 22px;
+  border-radius: 999px; border: none; background: rgba(220,38,38,0.9);
+  color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.carnet-dual {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px;
+}
+.carnet-slot {
+  border: 2px dashed #94a3b8; border-radius: 12px; padding: 12px 8px;
+  text-align: center; cursor: pointer; background: #f8fafc; display: block;
+}
+.carnet-slot.ok {
+  border-style: solid; border-color: #16a34a; background: #f0fdf4;
+}
+.carnet-slot img {
+  max-height: 84px; max-width: 100%; border-radius: 6px; margin-top: 6px; display: block; margin-left: auto; margin-right: auto;
+}
+
+/* Compact mobile fit & symmetric Canva editor footer/side arrows */
+@media (max-width: 640px) {
+  .qr-topbar { padding: 9px 12px; }
+  .qr-wrap { margin: 4px auto; padding: 0 8px 10px; }
+  .card { padding: 12px; }
+  .steps { margin-bottom: 8px; }
+}
+.canva-modal { height: 100dvh; overflow: hidden; }
+.canva-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.canva-side-arrow {
+  position: absolute; top: 6px; z-index: 15;
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.28);
+  background: rgba(15, 23, 42, 0.72); color: #ffffff; font-size: 15px; font-weight: 900;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.canva-side-arrow.izq { left: 6px; }
+.canva-side-arrow.der { right: 6px; }
+.canva-footer-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #0f172a; padding: 6px 10px; border-top: 1px solid rgba(255,255,255,0.12);
+}
+.canva-footer-group { display: flex; align-items: center; gap: 6px; }
+
+/* Compact 1-screen mobile fit for Paso 2 & Paso 3 without scroll */
+@media (max-width: 640px) {
+  .qr-topbar { padding: 7px 12px; }
+  .qr-wrap { margin: 2px auto; padding: 0 8px 6px; }
+  .steps { margin-bottom: 6px; }
+  .step-pill { padding: 5px 4px; font-size: 11px; }
+  .card { padding: 10px 11px; margin-bottom: 6px; }
+  .card h3 { font-size: 15px !important; margin-bottom: 4px !important; }
+  .mode-card { padding: 7px 5px !important; }
+  .mode-icon { font-size: 20px !important; margin-bottom: 2px !important; }
+  .choice-pill { padding: 8px 6px !important; font-size: 12.5px !important; }
+  .editor-box { padding: 6px 8px !important; margin-bottom: 6px !important; }
+  .img-path-btn { padding: 7px 10px !important; flex-direction: row !important; justify-content: center !important; gap: 8px !important; }
+  .preview-thumb-sheet { max-height: 92px !important; margin-top: 6px !important; }
+  .stepper-num { height: 38px !important; }
+  .stepper-btn { width: 40px !important; height: 38px !important; font-size: 18px !important; }
+  .total-box { padding: 8px 10px !important; margin-top: 6px !important; }
+  .pay-choice { padding: 8px 6px !important; font-size: 13px !important; }
+  .nav-btns { margin-top: 8px !important; }
+  .btn-back, .btn-next, .btn-submit { height: 42px !important; font-size: 14px !important; }
+  #box-fotocopia { padding: 8px !important; margin-bottom: 6px !important; }
+  .carnet-slot { padding: 6px !important; }
+  #prev-carnet-hoja { max-height: 68px !important; }
+}

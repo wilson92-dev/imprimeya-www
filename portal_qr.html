@@ -1,0 +1,2490 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Imprime Ya · {{ nombre_punto }}</title>
+  <link rel="stylesheet" href="{{ css_portal_url }}">
+<style>
+  .mode-card.armada-subir {
+    border: 2px dashed #2563eb !important;
+    background: rgba(239, 246, 255, 0.92) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+  .mode-card.armada-subir .mode-desc {
+    color: rgba(30, 58, 138, 0.78) !important;
+    font-weight: 800;
+  }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Dancing+Script:wght@700&family=Montserrat:wght@700;900&family=Oswald:wght@700&family=Pacifico&family=Playfair+Display:wght@700&family=Poppins:wght@700;900&display=swap">
+</head>
+<body>
+  <header class="qr-topbar">
+    <div class="qr-brand-left">
+      <div class="qr-logo-box">IY</div>
+      <div>
+        <div class="qr-title">Imprime Ya</div>
+        <div class="qr-subtitle">{{ nombre_punto }}</div>
+      </div>
+    </div>
+    <div class="qr-punto-pill">{{ punto_id }}</div>
+  </header>
+
+  <main class="qr-wrap">
+    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+
+    {% if suspendido %}
+      <div class="card" style="text-align:center;border:2px solid #fecaca;background:#fef2f2;">
+        <h2 style="margin-top:0;color:#991b1b;">Servicio temporalmente suspendido</h2>
+        <p style="color:#7f1d1d;margin-bottom:0;">Este punto de impresión no está disponible en este momento.</p>
+      </div>
+    {% elif pausado_msg %}
+      <div class="card" style="text-align:center;border:2px solid #fdba74;background:#fff7ed;">
+        <h2 style="margin-top:0;color:#9a3412;">Punto temporalmente pausado</h2>
+        <p style="color:#7c2d12;margin-bottom:14px;">{{ pausado_msg }}</p>
+        <a href="{{ post_url }}" class="btn-submit" style="display:flex;align-items:center;justify-content:center;text-decoration:none;">Volver a verificar</a>
+      </div>
+    {% elif enviado and resumen %}
+      <div class="card" style="min-height:78vh;display:flex;flex-direction:column;justify-content:space-between;padding:22px 18px;border:2.5px solid #16a34a;">
+        <div>
+          <div style="text-align:center;margin-bottom:14px;">
+            <div style="font-size:42px;line-height:1;">✅</div>
+            <div style="font-size:13px;font-weight:800;color:#16a34a;text-transform:uppercase;letter-spacing:1px;margin-top:6px;">Comprobante Imprime Ya</div>
+            <h1 style="margin:4px 0;font-size:32px;color:#0f172a;">Pedido #{{ trabajo_id }}</h1>
+          </div>
+          <div style="background:#0f172a;color:#fff;border-radius:16px;padding:18px;text-align:center;margin-bottom:16px;">
+            <div style="font-size:13px;color:#94a3b8;text-transform:uppercase;">Total a pagar</div>
+            <div style="font-size:38px;font-weight:900;color:#4ade80;margin:4px 0;">Bs {{ "%.2f"|format(resumen.monto_cobrar) }}</div>
+            <div style="font-size:15px;font-weight:700;color:{{ '#fdba74' if (resumen.metodo_pago or 'efectivo') == 'qr' else '#86efac' }};">
+              {{ '📱 Pago con QR en mostrador' if (resumen.metodo_pago or 'efectivo') == 'qr' else '💵 Efectivo en mostrador' }}
+            </div>
+          </div>
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.7;color:#0f172a;">
+            <div><strong>Cliente:</strong> {{ resumen.cliente_nombre }}</div>
+            <div style="word-break:break-word;"><strong>Archivo:</strong> {{ resumen.archivo_nombre }}</div>
+            <div><strong>Detalle:</strong> {{ resumen.hojas }} hoja(s) × {{ resumen.copias }} copia(s) · {{ resumen.tipo_impresion|upper }} · {{ resumen.tamano_papel|capitalize }}</div>
+          </div>
+        </div>
+        <div style="margin-top:18px;display:flex;flex-direction:column;gap:10px;">
+          <button type="button" id="btn-descargar-recibo" class="btn-next" style="background:#2563eb;height:50px;font-size:16px;">📥 Descargar recibo</button>
+          <a href="{{ post_url }}" class="btn-submit" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:48px;">Enviar otro documento</a>
+          <div style="text-align:center;font-size:13px;color:#64748b;font-weight:600;">Volviendo al inicio automáticamente en <span id="seg-restantes">15</span>s...</div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          if (window.history && window.history.replaceState) { window.history.replaceState(null, "", "{{ post_url }}"); }
+          let seg = 15;
+          const el = document.getElementById("seg-restantes");
+          const t = setInterval(() => {
+            seg -= 1;
+            if (el) el.textContent = String(Math.max(0, seg));
+            if (seg <= 0) { clearInterval(t); window.location.replace("{{ post_url }}"); }
+          }, 1000);
+          const btnDesc = document.getElementById("btn-descargar-recibo");
+          if (btnDesc) {
+            btnDesc.addEventListener("click", () => {
+              const cv = document.createElement("canvas");
+              cv.width = 720; cv.height = 880;
+              const cx = cv.getContext("2d");
+              cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, cv.width, cv.height);
+              cx.fillStyle = "#0f172a"; cx.fillRect(0, 0, cv.width, 150);
+              cx.fillStyle = "#f97316"; cx.font = "bold 34px sans-serif"; cx.fillText("IMPRIME YA · MOVITEK", 40, 62);
+              cx.fillStyle = "#e2e8f0"; cx.font = "24px sans-serif"; cx.fillText("{{ nombre_punto }} ({{ punto_id }})", 40, 110);
+              cx.fillStyle = "#0f172a"; cx.font = "bold 46px sans-serif"; cx.fillText("PEDIDO #{{ trabajo_id }}", 40, 230);
+              cx.fillStyle = "#16a34a"; cx.font = "bold 56px sans-serif"; cx.fillText("Bs {{ '%.2f'|format(resumen.monto_cobrar) }}", 40, 320);
+              cx.fillStyle = "#334155"; cx.font = "28px sans-serif";
+              cx.fillText("Cliente: {{ resumen.cliente_nombre }}", 40, 410);
+              cx.fillText("Método: {{ 'Pago con QR' if (resumen.metodo_pago or 'efectivo') == 'qr' else 'Efectivo' }}", 40, 465);
+              cx.fillText("Hojas: {{ resumen.hojas }} x {{ resumen.copias }} copia(s)", 40, 520);
+              cx.fillText("Tipo: {{ resumen.tipo_impresion|upper }} · {{ resumen.tamano_papel|capitalize }}", 40, 575);
+              cx.fillText("Archivo: {{ resumen.archivo_nombre[:36] }}", 40, 630);
+              cx.fillStyle = "#64748b"; cx.font = "22px sans-serif";
+              cx.fillText("Muestra este comprobante en caja al retirar.", 40, 760);
+              const a = document.createElement("a");
+              a.href = cv.toDataURL("image/png");
+              a.download = "Recibo_ImprimeYa_{{ trabajo_id }}.png";
+              a.click();
+              setTimeout(() => window.location.replace("{{ post_url }}"), 900);
+            });
+          }
+        })();
+      </script>
+    {% else %}
+      <div class="stepper" style="grid-template-columns:repeat(3,1fr);">
+        <button type="button" class="step-pill active" data-step="1">1. Datos</button>
+        <button type="button" class="step-pill" data-step="2">2. Archivo</button>
+        <button type="button" class="step-pill" data-step="3">3. Ajustes y Envío</button>
+      </div>
+
+      <form method="post" action="{{ post_url }}" enctype="multipart/form-data" id="form-qr">
+        <input type="hidden" name="imagen_editada_base64" id="imagen_editada_base64">
+        <input type="hidden" name="imagenes_editadas_json" id="imagenes_editadas_json">
+        <input type="hidden" name="hojas_estimadas" id="hojas_estimadas" value="1">
+        <input type="hidden" name="metodo_pago" id="metodo_pago" value="efectivo">
+        <input type="hidden" name="submission_token" id="submission_token" value="">
+
+        <!-- PASO 1: DATOS -->
+        <div class="card paso-panel" id="paso-1">
+          <h3 style="margin:0 0 4px;">Tus datos para retirar</h3>
+          <p style="margin:0 0 12px;font-size:13px;color:#64748b;">Así te llamaremos por tu nombre cuando salga tu impresión.</p>
+          <div class="field"><label>Tu nombre</label><input type="text" name="cliente_nombre" id="cliente_nombre" required placeholder="Ej. Wilson"></div>
+          <div class="field"><label>Teléfono / WhatsApp (opcional)</label><input type="text" name="cliente_telefono" id="cliente_telefono" placeholder="Ej. 70000000"></div>
+          <button type="button" class="btn-next" id="btn-p1-next">Siguiente →</button>
+        </div>
+
+        <!-- PASO 2: ARCHIVO -->
+        <div class="card paso-panel" id="paso-2" style="display:none;">
+          <div class="cliente-chip" id="cliente-chip">
+            <span>Cliente: <strong id="chip-nombre" style="color:#1e3a8a;"></strong></span>
+            <button type="button" class="btn-mini" id="btn-cambiar-cliente">Cambiar</button>
+          </div>
+          <h3 style="margin:0 0 4px;">¿Qué vas a imprimir?</h3>
+          <p style="margin:0 0 12px;font-size:13px;color:#64748b;">Toca una opción grande y elige tu archivo.</p>
+
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px;">
+            <button type="button" class="mode-card active guia-pulso" id="btn-modo-doc" style="padding:7px 6px;">
+              <div class="mode-icon">📄</div>
+              <div class="mode-title" style="font-size:13px;">Documento</div>
+              <div class="mode-desc" style="font-size:11px;">PDF, Word o Excel</div>
+            </button>
+            <button type="button" class="mode-card" id="btn-modo-img" style="padding:7px 6px;">
+              <div class="mode-icon">🖼️</div>
+              <div class="mode-title" style="font-size:13px;">Imagen</div>
+              <div class="mode-desc" style="font-size:11px;">Fotos o plantillas</div>
+            </button>
+            <button type="button" class="mode-card" id="btn-modo-foto" style="padding:7px 6px;">
+              <div class="mode-icon">🪪</div>
+              <div class="mode-title" style="font-size:13px;">Fotocopia</div>
+              <div class="mode-desc" style="font-size:11px;">Carnet o cámara</div>
+            </button>
+            {% if wa_numero_publico %}
+            <a href="https://wa.me/{{ wa_numero_publico }}?text=IMPRIMIR%20{{ punto_id }}" target="_blank" rel="noopener" class="mode-card" id="btn-modo-wa" style="padding:7px 6px;text-decoration:none;border-color:#22c55e;background:#f0fdf4;">
+              <div class="mode-icon"><svg viewBox="0 0 32 32" width="26" height="26" style="display:inline-block;vertical-align:middle;"><circle cx="16" cy="16" r="15" fill="#25D366"/><path fill="#ffffff" d="M23.2 19.3c-.3-.2-2-.98-2.3-1.1-.3-.1-.5-.2-.8.2-.2.3-.9 1.1-1.1 1.3-.2.2-.4.3-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-2-1.8-2.3-.2-.3 0-.5.1-.7.1-.1.3-.4.5-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.8-1.9-1.1-2.6-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9 0 1.7 1.2 3.3 1.4 3.5.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.7.8.2 1.6.2 2.2.1.7-.1 2-.8 2.3-1.6.3-.8.3-1.5.2-1.6-.1-.1-.3-.2-.6-.4z"/></svg></div>
+              <div class="mode-title" style="font-size:13px;color:#15803d;">WhatsApp</div>
+              <div class="mode-desc" style="font-size:11px;color:#166534;">Enviar por chat</div>
+            </a>
+            {% else %}
+            <button type="button" class="mode-card" id="btn-modo-wa" onclick="document.getElementById('file-status').textContent='WhatsApp aún no configurado en este punto; usa Documento, Imagen o Fotocopia.'" style="padding:10px 6px;border-color:#bbf7d0;background:#f0fdf4;">
+              <div class="mode-icon"><svg viewBox="0 0 32 32" width="26" height="26" style="display:inline-block;vertical-align:middle;"><circle cx="16" cy="16" r="15" fill="#25D366"/><path fill="#ffffff" d="M23.2 19.3c-.3-.2-2-.98-2.3-1.1-.3-.1-.5-.2-.8.2-.2.3-.9 1.1-1.1 1.3-.2.2-.4.3-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-2-1.8-2.3-.2-.3 0-.5.1-.7.1-.1.3-.4.5-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.8-1.9-1.1-2.6-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9 0 1.7 1.2 3.3 1.4 3.5.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.7.8.2 1.6.2 2.2.1.7-.1 2-.8 2.3-1.6.3-.8.3-1.5.2-1.6-.1-.1-.3-.2-.6-.4z"/></svg></div>
+              <div class="mode-title" style="font-size:13px;color:#15803d;">WhatsApp</div>
+              <div class="mode-desc" style="font-size:11px;color:#166534;">Enviar por chat</div>
+            </button>
+            {% endif %}
+            <button type="button" class="mode-card" id="btn-modo-blanco" style="grid-column:1 / -1;padding:7px 10px;display:flex;align-items:center;justify-content:center;gap:8px;border-color:#cbd5e1;background:#f8fafc;">
+              <span style="font-size:17px;line-height:1;">📝</span>
+              <span style="text-align:left;">
+                <strong style="font-size:12.5px;color:#0f172a;display:block;line-height:1.15;">+ Hoja en Blanco (Texto y Carteles)</strong>
+                <span style="font-size:10.5px;color:#64748b;display:block;">Escribe letras grandes, colores y tipografías</span>
+              </span>
+            </button>
+          </div>
+
+          <input type="file" name="archivo" id="archivo" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt" style="display:none;">
+          <div id="dropzone-label" style="display:none;"><span id="dz-titulo"></span><span id="dz-sub"></span></div>
+
+          <!-- MODO FOTOCOPIA / CARNET -->
+          <div id="box-fotocopia" style="display:none;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:14px;padding:12px;margin-bottom:10px;">
+            <div class="choice-grid" style="margin-bottom:10px;">
+              <button type="button" class="choice-pill active" id="sub-foto-carnet">🪪 Carnet (2 lados)</button>
+              <button type="button" class="choice-pill" id="sub-foto-hojas">📄 Hojas (1, 10+ pág.)</button>
+            </div>
+
+            <div id="panel-carnet-dual">
+              <div style="font-size:12px;color:#475569;margin-bottom:6px;">Se acomodan automáticamente <strong>lado a lado arriba</strong> de la hoja:</div>
+              <div class="carnet-dual">
+                <div class="carnet-slot guia-pulso" id="slot-carnet-frente" style="position:relative;">
+                  <button type="button" id="btn-del-carnet-frente" onclick="eliminarCarnetLado('frente')" title="Quitar adelante" style="display:none;position:absolute;top:6px;right:6px;background:#dc2626;color:#fff;border:none;border-radius:999px;width:24px;height:24px;font-size:13px;font-weight:900;cursor:pointer;line-height:24px;padding:0;">✕</button>
+                  <div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">1. Adelante (Anverso)</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;">
+                    <button type="button" onclick="abrirCamaraCarnet('frente')" style="background:#1e3a8a;color:#fff;border:none;padding:12px 4px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;"><span style="font-size:18px;">📷</span><span>Cámara</span></button><input type="file" id="in-carnet-frente-cam" accept="image/*" capture="environment" style="display:none;">
+                    <label for="in-carnet-frente" style="background:#e2e8f0;color:#0f172a;padding:12px 4px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;"><span style="font-size:18px;">🖼️</span><span>Galería</span><input type="file" id="in-carnet-frente" accept="image/*" style="display:none;"></label>
+                  </div>
+                  <img id="prev-carnet-frente" style="display:none;">
+                </div>
+                <div class="carnet-slot" id="slot-carnet-reverso" style="position:relative;">
+                  <button type="button" id="btn-del-carnet-reverso" onclick="eliminarCarnetLado('reverso')" title="Quitar atrás" style="display:none;position:absolute;top:6px;right:6px;background:#dc2626;color:#fff;border:none;border-radius:999px;width:24px;height:24px;font-size:13px;font-weight:900;cursor:pointer;line-height:24px;padding:0;">✕</button>
+                  <div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">2. Atrás (Reverso)</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;">
+                    <button type="button" onclick="abrirCamaraCarnet('reverso')" style="background:#1e3a8a;color:#fff;border:none;padding:12px 4px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;"><span style="font-size:18px;">📷</span><span>Cámara</span></button><input type="file" id="in-carnet-reverso-cam" accept="image/*" capture="environment" style="display:none;">
+                    <label for="in-carnet-reverso" style="background:#e2e8f0;color:#0f172a;padding:12px 4px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;"><span style="font-size:18px;">🖼️</span><span>Galería</span><input type="file" id="in-carnet-reverso" accept="image/*" style="display:none;"></label>
+                  </div>
+                  <img id="prev-carnet-reverso" style="display:none;">
+                </div>
+              </div>
+              <div id="wrap-prev-carnet-hoja" style="display:none;margin-top:10px;text-align:center;">
+                <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:6px;">
+                  <span style="font-size:11px;font-weight:700;color:#166534;">Vista previa de tu hoja lista:</span>
+                  <button type="button" onclick="eliminarCarnetLado('todo')" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer;">✕ Eliminar</button>
+                </div>
+                <img id="prev-carnet-hoja" alt="Vista previa carnet" style="max-height:170px;max-width:100%;border:1px solid #cbd5e1;border-radius:8px;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+              </div>
+            </div>
+
+            <div id="panel-scan-hojas" style="display:none;">
+              <div style="font-size:12px;color:#475569;margin-bottom:8px;">Toma foto o sube hoja por hoja (1, 2, 10...):</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                <label for="in-scan-hojas-cam" class="btn-editor-open guia-pulso" id="btn-agregar-scan" style="display:block;text-align:center;cursor:pointer;margin-bottom:0;">
+                  📷 Tomar Foto
+                  <input type="file" id="in-scan-hojas-cam" accept="image/*" capture="environment" style="display:none;">
+                </label>
+                <label for="in-scan-hojas" class="btn-editor-open" style="display:block;text-align:center;cursor:pointer;background:#334155;margin-bottom:0;">
+                  🖼️ De Galería
+                  <input type="file" id="in-scan-hojas" accept="image/*" multiple style="display:none;">
+                </label>
+              </div>
+              <div class="scan-grid" id="scan-grid"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <div class="file-status" id="file-status" style="flex:1;margin:0;padding:8px 10px;font-size:12.5px;">Aún no elegiste ningún archivo.</div>
+            <button type="button" id="btn-limpiar-todo" title="Borrar todo lo subido" style="flex:0 0 auto;width:36px;height:36px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:15px;font-weight:900;cursor:pointer;">✕</button>
+          </div>
+
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:10px;">
+            <div class="field" style="margin-bottom:10px;">
+              <label>Tamaño de hoja *</label>
+              <div class="choice-grid" id="pills-tamano">
+                <button type="button" class="choice-pill" data-tam-opt="carta">📄 Carta</button>
+                <button type="button" class="choice-pill" data-tam-opt="oficio">📄 Oficio</button>
+              </div>
+              <select name="tamano_papel" id="tamano_papel" class="tam-destello" required style="display:none;"><option value="">-- Elige --</option><option value="carta">Carta (21.6 × 27.9 cm)</option><option value="oficio">Oficio (21.6 × 33 cm)</option></select>
+              <div class="tam-aviso" id="tam-aviso">Elige Carta u Oficio</div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Color / Tipo</label>
+              <div class="choice-grid" id="pills-color">
+                <button type="button" class="choice-pill active" id="pill-color-nb" data-tipo-opt="nb">⚫ Blanco y Negro (Bs {{ "%.2f"|format(tarifas.precio_hoja) }})</button>
+                <button type="button" class="choice-pill" id="pill-color-color" data-tipo-opt="color">🌈 Color (Bs {{ "%.2f"|format(tarifas.precio_color) }})</button>
+              </div>
+              <select name="tipo_impresion" id="tipo_impresion" style="display:none;">
+                <option value="nb" data-precio="{{ tarifas.precio_hoja }}">Blanco y Negro (Bs {{ "%.2f"|format(tarifas.precio_hoja) }})</option>
+                <option value="color" data-precio="{{ tarifas.precio_color }}">Color (Bs {{ "%.2f"|format(tarifas.precio_color) }})</option>
+                <option value="imagen" data-precio="{{ tarifas.precio_imagen }}">Imagen (Bs {{ "%.2f"|format(tarifas.precio_imagen) }})</option>
+                <option value="imagen_grande" data-precio="{{ tarifas.precio_imagen_grande }}">Imagen Grande (Bs {{ "%.2f"|format(tarifas.precio_imagen_grande) }})</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="nav-btns">
+            <button type="button" class="btn-back" onclick="irPaso(1)">← Atrás</button>
+            <button type="button" class="btn-next btn-apagado" id="btn-p2-next" onclick="window.avanzarDesdePaso2 && window.avanzarDesdePaso2()" style="position:relative;z-index:5;touch-action:manipulation;">Siguiente →</button>
+          </div>
+        </div>
+
+        <!-- PASO 3: AJUSTES, VISTA PREVIA, TOTAL Y ENVÍO DIRECTO -->
+        <div class="card paso-panel" id="paso-3" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <h3 style="margin:0;">Ajustes de impresión</h3>
+            <button type="button" id="btn-ver-previa-p3" class="btn-mini guia-pulso" style="background:#eff6ff;color:#1e3a8a;border:2px solid #2563eb;padding:7px 12px;font-size:13px;font-weight:800;border-radius:10px;">👁️ Vista previa</button>
+          </div>
+          <div id="aviso-previa-office" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px;color:#475569;font-weight:600;"></div>
+
+          <div id="controles-edicion-img" class="editor-box" style="display:none;">
+            <div id="img-path-selector" class="img-path-cards" style="grid-template-columns:1fr;">
+              <button type="button" class="img-path-btn edit-path guia-pulso" id="btn-abrir-editor">
+                <span style="font-size:22px;">✏️</span>
+                <strong style="font-size:14px;">Editar / Plantillas</strong>
+                <span style="font-size:11px;opacity:0.85;">Carnet, 2x2, recortar (<span id="lbl-hojas-fotos">1 hoja</span>)</span>
+              </button>
+            </div>
+            <img id="img-hoja-preview" class="preview-thumb-sheet" alt="Vista previa de la hoja" title="Toca para editar en pantalla completa">
+          </div>
+
+          <div class="field" style="margin-bottom:10px;">
+            <label>¿Cuántas copias?</label>
+            <div class="stepper-num">
+              <button type="button" class="stepper-btn" id="copias-menos">−</button>
+              <span class="stepper-val" id="copias-val">1</span>
+              <button type="button" class="stepper-btn" id="copias-mas">+</button>
+            </div>
+            <input type="number" name="copias" id="copias" min="1" max="100" value="1" style="display:none;">
+          </div>
+
+          <div class="field" id="wrap-rango">
+            <label>¿Qué páginas imprimir?</label>
+            <div class="choice-grid" style="grid-template-columns:repeat(4,1fr);gap:6px;" id="pills-paginas">
+              <button type="button" class="choice-pill active" data-pag-mode="todas" style="padding:8px 4px;font-size:12px;">Todas</button>
+              <button type="button" class="choice-pill" data-pag-mode="pares" style="padding:8px 4px;font-size:12px;">Pares</button>
+              <button type="button" class="choice-pill" data-pag-mode="impares" style="padding:8px 4px;font-size:12px;">Impares</button>
+              <button type="button" class="choice-pill" data-pag-mode="rango" style="padding:8px 4px;font-size:12px;">Elegir</button>
+            </div>
+            <input type="text" name="paginas_seleccionadas" id="paginas_seleccionadas" placeholder="Ej. 1-3, 5" style="display:none;margin-top:8px;">
+          </div>
+
+          <div class="field" id="wrap-caras-fotocopia" data-duplex="{{ '1' if tiene_duplex else '0' }}" style="display:none;">
+            <label>¿Cómo imprimir las hojas?</label>
+            <div class="choice-grid">
+              <button type="button" class="choice-pill active" id="scan-cara-1">📄 Una cara por hoja</button>
+              <button type="button" class="choice-pill" id="scan-cara-2">🔄 Anverso y Reverso</button>
+            </div>
+          </div>
+
+          <div id="wrap-bloque-extras" style="margin-bottom:10px;">
+            <button type="button" class="btn-mini" id="btn-toggle-extras" style="width:100%;padding:8px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">+ Agregar acabado o nota (doble cara, anillado)</button>
+            <div id="wrap-extras" class="grid-2" style="display:none;margin-top:8px;">
+              <div class="field"><label>Acabado / Instrucción</label>
+                <select name="acabado_impresion" id="acabado_impresion">
+                  <option value="Normal">Normal (una cara)</option>
+                  {% if tiene_duplex %}<option value="Doble cara">Doble cara (anverso/reverso)</option>{% endif %}
+                  <option value="Engrampado">Engrampado</option>
+                  <option value="Anillado">Anillado</option>
+                </select>
+              </div>
+              <div class="field"><label>Nota para la tienda (opcional)</label><input type="text" name="nota_cliente" id="nota_cliente" maxlength="120" placeholder="Ej. Papel grueso / Urgente"></div>
+            </div>
+          </div>
+
+          <div class="total-box" style="margin-top:8px;">
+            <div style="font-size:13px;color:#93c5fd;">Hojas: <strong id="calc-hojas">1</strong> · Precio unit.: <strong id="calc-unit">Bs {{ "%.2f"|format(tarifas.precio_hoja) }}</strong> · <span id="rev-archivo-inline" style="color:#e2e8f0;">Archivo listo</span></div>
+            {% if limites and limites.permite_libros and (tarifas.descuento_libro_pct or 0) > 0 %}
+              <div id="aviso-desc-libro" style="font-size:12px;color:#86efac;font-weight:700;margin-top:4px;">Descuento libro (-{{ tarifas.descuento_libro_pct }}%) automático desde {{ tarifas.umbral_descuento_hojas }} hojas</div>
+            {% endif %}
+            <div style="font-size:24px;font-weight:900;margin-top:4px;">Total a pagar: Bs <span id="calc-total">{{ "%.2f"|format(tarifas.precio_hoja) }}</span></div>
+          </div>
+
+          <label style="display:block;font-size:13px;font-weight:700;color:#334155;margin:10px 0 6px;">¿Cómo vas a pagar en mostrador?</label>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <button type="button" class="pay-choice active" id="pay-efectivo">💵 Efectivo</button>
+            <button type="button" class="pay-choice" id="pay-qr">📱 Pagar con QR</button>
+          </div>
+
+          <div class="nav-btns">
+            <button type="button" class="btn-back" onclick="irPaso(2)">← Atrás</button>
+            <button type="submit" class="btn-submit btn-apagado" id="btn-enviar-final">✅ Enviar a impresión</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- MODAL VISTA PREVIA INTERNA (IMAGEN / FOTOCOPIA / PDF SIN DESCARGAR) -->
+      <div id="modal-previa-archivo" style="display:none;position:fixed;inset:0;z-index:9997;background:rgba(15,23,42,0.92);flex-direction:column;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:10px;">
+          <strong style="font-size:15px;">👁️ Vista previa de impresión</strong>
+          <button type="button" onclick="document.getElementById('modal-previa-archivo').style.display='none'" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-weight:800;cursor:pointer;">✕ Cerrar</button>
+        </div>
+        <div id="previa-contenido" style="flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:16px;"></div>
+      </div>
+
+      <!-- MODAL PUBLICIDAD AL ENVIAR (OCULTA ESPERA DE CONVERSIÓN/SUBIDA) -->
+      <div id="modal-pub-envio" style="display:none;position:fixed;inset:0;z-index:9999;background:#0f172a;color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:24px 18px;text-align:center;">
+        <div style="font-size:12px;font-weight:800;color:#fb923c;text-transform:uppercase;letter-spacing:1px;">{{ publicidad.titulo or "Promoción MoviTek" }}</div>
+        <div style="max-width:440px;width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;">
+          {% if publicidad.url_media %}
+            {% if publicidad.url_media.endswith('.mp4') or publicidad.url_media.endswith('.webm') %}
+              <video src="{{ publicidad.url_media }}" autoplay loop muted playsinline style="max-height:55vh;max-width:100%;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,0.5);"></video>
+            {% else %}
+              <img src="{{ publicidad.url_media }}" alt="Publicidad" style="max-height:55vh;max-width:100%;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,0.5);" onerror="this.style.display='none'">
+            {% endif %}
+          {% endif %}
+          <div style="font-size:18px;font-weight:700;color:#f8fafc;line-height:1.4;">{{ publicidad.mensaje or "Imprime rápido desde tu celular con Imprime Ya · MoviTek." }}</div>
+        </div>
+        <div style="width:100%;max-width:360px;background:rgba(255,255,255,0.1);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;color:#fde68a;">
+          ⏳ Enviando y preparando tu recibo...
+        </div>
+      </div>
+
+            <!-- MODAL CÁMARA CON MARCO GUÍA DE CARNET -->
+      <div id="modal-cam-carnet" style="display:none;position:fixed;inset:0;z-index:10020;background:#000;flex-direction:column;justify-content:space-between;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;color:#fff;background:rgba(0,0,0,0.65);">
+          <button type="button" id="btn-cam-cerrar" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;">✕ Cerrar</button>
+          <strong id="cam-titulo" style="font-size:14px;">Encuadra el Carnet en el marco</strong>
+          <span style="width:60px;"></span>
+        </div>
+        <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <video id="cam-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <div id="cam-marco" style="position:absolute;width:84%;max-width:420px;max-height:74%;aspect-ratio:85/54;border:3px solid #f97316;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,0.58);pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;">
+            <span style="background:rgba(0,0,0,0.75);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;">Alinea aquí · Aléjate un poco (sin flash/reflejos)</span>
+          </div>
+        </div>
+        <div style="padding:16px;background:rgba(0,0,0,0.75);display:flex;justify-content:center;gap:14px;">
+          <button type="button" id="btn-cam-capturar" style="background:#16a34a;color:#fff;border:3px solid #fff;border-radius:999px;padding:12px 22px;font-size:15px;font-weight:800;cursor:pointer;">📸 Capturar</button>
+          <button type="button" id="btn-cam-timer" style="background:#f97316;color:#fff;border:2px solid #fff;border-radius:999px;padding:12px 16px;font-size:14px;font-weight:800;cursor:pointer;">⏱️ 2s Sin mover</button>
+        </div>
+      </div>
+
+      <!-- MODAL EDITOR VISUAL TIPO CANVA -->
+      <div class="canva-modal" id="modal-editor-fotos">
+        <div class="canva-top">
+          <div class="canva-tam-group" title="Tamaño de hoja">
+            <button type="button" class="canva-tam-btn active" id="btn-tam-carta" data-tam="carta">Carta</button>
+            <button type="button" class="canva-tam-btn" id="btn-tam-oficio" data-tam="oficio">Oficio</button>
+          </div>
+          <div style="text-align:center;line-height:1.2;">
+            <div id="lbl-medida-live" style="font-size:13px;font-weight:900;color:#93c5fd;">— cm</div>
+            <div id="lbl-hoja-actual" style="font-size:10.5px;color:#cbd5e1;font-weight:700;">Hoja 1 / 1</div>
+            <div id="ed-foto-label" style="display:none;"></div>
+          </div>
+          <button type="button" class="canva-done-btn" id="btn-cerrar-editor">✓ Listo</button>
+        </div>
+
+        <div class="canva-stage" id="editor-stage">
+          <button type="button" id="btn-hoja-ant" class="canva-side-arrow izq" title="Hoja anterior">◀</button>
+          <canvas id="canvas-preview"></canvas>
+          <button type="button" id="btn-hoja-sig" class="canva-side-arrow der" title="Hoja siguiente">▶</button>
+          <div class="canva-toast" id="canva-toast"></div>
+        </div>
+
+        <div class="canva-sheet" style="display:none;">
+          <div class="canva-sheet-head">
+            <button type="button" class="canva-link-btn" id="btn-restablecer">Restablecer</button>
+            <strong id="sheet-titulo" style="font-size:14px;">Ajustar</strong>
+            <button type="button" class="canva-link-btn" id="btn-sheet-ok" style="color:#f97316;">✓</button>
+          </div>
+
+          <!-- PESTAÑA AJUSTAR -->
+          <div class="canva-tab-panel" id="tab-ajustar">
+            <button type="button" class="canva-auto-btn" id="btn-ajuste-auto">✨ Ajuste automático (Encajar / Llenar)</button>
+            <div class="canva-pills" style="margin-bottom:8px;">
+              <button type="button" class="canva-pill active" data-adj="brillo">Brillo</button>
+              <button type="button" class="canva-pill" data-adj="contraste">Contraste</button>
+              <button type="button" class="canva-pill" data-adj="saturacion">Color / B&amp;N</button>
+              <button type="button" class="canva-pill" id="btn-rotar-90">↻ Rotar 90°</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="range" id="slider-ajuste" min="0" max="200" value="100" style="flex:1;">
+              <span id="lbl-ajuste-val" style="font-size:12px;font-weight:700;min-width:42px;text-align:right;">100%</span>
+            </div>
+          </div>
+
+          <!-- PESTAÑA PLANTILLAS -->
+          <div class="canva-tab-panel" id="tab-plantillas" style="display:none;">
+            <div class="canva-tpl-grid" id="grid-plantillas">
+              {% for tpl in plantillas %}
+                <button type="button" class="canva-tpl-card {% if loop.first %}active{% endif %}"
+                  data-id="{{ tpl.id }}" data-filas="{{ tpl.filas or 1 }}" data-cols="{{ tpl.columnas or 1 }}"
+                  data-por-hoja="{{ tpl.por_hoja or 1 }}" data-orient="{{ tpl.orientacion or 'vertical' }}"
+                  data-margen="{{ tpl.margen_pct or 4 }}" data-espacio="{{ tpl.espacio_pct or 3 }}">
+                  {{ tpl.filas or 1 }}×{{ tpl.columnas or 1 }}<br><span style="font-weight:500;color:#64748b;">{{ tpl.nombre }}</span>
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- PESTAÑA FOTOS / SUBIDOS -->
+          <div class="canva-tab-panel" id="tab-fotos" style="display:none;">
+            <div class="canva-thumbs" id="carrusel-imagenes"></div>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <label for="archivo-extra" class="canva-pill" style="display:inline-flex;align-items:center;">+ Agregar foto</label>
+              <input type="file" id="archivo-extra" accept="image/*,.heic,.heif" multiple style="display:none;">
+              <button type="button" class="canva-pill" id="btn-duplicar-foto">⧉ Duplicar en hoja</button>
+            </div>
+          </div>
+
+                    <!-- PESTAÑA TEXTO / HOJA EN BLANCO -->
+          <div class="canva-tab-panel" id="tab-texto" style="display:none;">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <textarea id="txt-hoja-input" rows="2" placeholder="Escribe aquí tu texto o cartel..." style="width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;padding:6px 8px;font-size:13px;resize:none;"></textarea>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <select id="txt-hoja-font" style="flex:1;min-width:135px;height:30px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:11.5px;padding:0 6px;">
+                  <option value="Impact, sans-serif">Impact (Cartel)</option>
+                  <option value="'Arial Black', sans-serif">Arial Black</option>
+                  <option value="'Bebas Neue', Impact, sans-serif">Bebas Neue</option>
+                  <option value="'Anton', Impact, sans-serif">Anton</option>
+                  <option value="'Montserrat', Arial, sans-serif">Montserrat</option>
+                  <option value="'Poppins', Arial, sans-serif">Poppins</option>
+                  <option value="'Oswald', Arial, sans-serif">Oswald</option>
+                  <option value="Georgia, serif">Georgia</option>
+                  <option value="'Times New Roman', serif">Times New Roman</option>
+                  <option value="'Playfair Display', Georgia, serif">Playfair Display</option>
+                  <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                  <option value="'Pacifico', cursive">Pacifico (Cursiva)</option>
+                  <option value="'Dancing Script', cursive">Dancing Script</option>
+                  <option value="'Courier New', monospace">Courier New</option>
+                </select>
+                <button type="button" id="txt-hoja-bold" class="canva-pill active" style="padding:4px 10px;font-weight:900;">B</button>
+                <input type="color" id="txt-hoja-color" value="#0f172a" style="width:32px;height:30px;border:none;background:none;padding:0;cursor:pointer;">
+                <button type="button" id="txt-hoja-aplicar" class="canva-pill" style="background:#f97316;border-color:#f97316;color:#fff;font-weight:800;">+ Poner en hoja</button>
+              </div>
+              <div id="txt-paleta-colores" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="txt-swatch" data-c="#0f172a" style="width:20px;height:20px;border-radius:99px;border:2px solid #fff;background:#0f172a;"></button>
+                <button type="button" class="txt-swatch" data-c="#dc2626" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#dc2626;"></button>
+                <button type="button" class="txt-swatch" data-c="#2563eb" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#2563eb;"></button>
+                <button type="button" class="txt-swatch" data-c="#16a34a" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#16a34a;"></button>
+                <button type="button" class="txt-swatch" data-c="#f97316" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#f97316;"></button>
+                <button type="button" class="txt-swatch" data-c="#9333ea" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#9333ea;"></button>
+                <button type="button" class="txt-swatch" data-c="#ec4899" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#ec4899;"></button>
+                <button type="button" class="txt-swatch" data-c="#eab308" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#eab308;"></button>
+                <button type="button" class="txt-swatch" data-c="#06b6d4" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#06b6d4;"></button>
+                <button type="button" class="txt-swatch" data-c="#78350f" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#78350f;"></button>
+                <button type="button" class="txt-swatch" data-c="#475569" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #fff;background:#475569;"></button>
+                <button type="button" class="txt-swatch" data-c="#ffffff" style="width:20px;height:20px;border-radius:99px;border:1.5px solid #94a3b8;background:#ffffff;"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PESTAÑA MODO CARNET -->
+          <div class="canva-tab-panel" id="tab-carnet" style="display:none;">
+            <div class="canva-pills">
+              <button type="button" class="canva-pill" data-carnet="2">2× Mitad</button>
+              <button type="button" class="canva-pill" data-carnet="4">4× Cuadrícula</button>
+              <button type="button" class="canva-pill" data-carnet="6">6× Carnet</button>
+              <button type="button" class="canva-pill" data-carnet="9">9× Mini</button>
+              <button type="button" class="canva-pill" data-carnet="12">12× Carnet</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="canva-footer-actions">
+          <div class="canva-footer-group">
+            <button type="button" class="canva-icon-btn" id="btn-undo" title="Deshacer">↶</button>
+            <button type="button" id="btn-borrar-centro" class="canva-icon-btn" style="background:#dc2626;border-color:#dc2626;padding:0 10px;font-size:13px;font-weight:900;" title="Eliminar imagen o hoja">✕</button>
+            <button type="button" class="canva-icon-btn" id="btn-redo" title="Rehacer">↷</button>
+          </div>
+          <button type="button" id="btn-rotar-footer" class="canva-icon-btn" style="background:#334155;border-color:#64748b;padding:0 14px;font-size:16px;font-weight:900;border-radius:999px;" title="Girar 90°">↻</button>
+          <div class="canva-footer-group">
+            <button type="button" id="btn-modo-ed" class="canva-icon-btn" style="font-size:11.5px;background:#2563eb;border-color:#2563eb;padding:0 10px;">✂️ Cortar</button>
+            <button type="button" id="btn-nueva-hoja" class="canva-icon-btn" style="background:#f97316;border-color:#f97316;font-size:11.5px;padding:0 8px;">+ Hoja</button>
+          </div>
+        </div>
+        <div class="canva-bottom-nav">
+          <button type="button" class="canva-tab" data-tab="plantillas"><span class="ico">⊞</span>Plantillas</button>
+          <button type="button" class="canva-tab" data-tab="fotos"><span class="ico">🖼️</span>Subidos</button>
+          <button type="button" class="canva-tab active" data-tab="ajustar"><span class="ico">🎛️</span>Ajustar</button>
+          <button type="button" class="canva-tab" data-tab="texto"><span class="ico">Aa</span>Texto</button>
+          <button type="button" class="canva-tab" data-tab="carnet"><span class="ico">🪪</span>Carnet</button>
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          const K_NOM = "imprimeya_cli_nombre", K_TEL = "imprimeya_cli_tel";
+          const inNom = document.getElementById("cliente_nombre"), inTel = document.getElementById("cliente_telefono");
+          const chipNom = document.getElementById("chip-nombre");
+          const btnDoc = document.getElementById("btn-modo-doc"), btnImg = document.getElementById("btn-modo-img");
+          const inFile = document.getElementById("archivo"), boxEd = document.getElementById("controles-edicion-img");
+          const dzTit = document.getElementById("dz-titulo"), dzSub = document.getElementById("dz-sub");
+          const fileStatus = document.getElementById("file-status"), wrapRango = document.getElementById("wrap-rango");
+          const selTipo = document.getElementById("tipo_impresion"), inCopias = document.getElementById("copias");
+          const inRango = document.getElementById("paginas_seleccionadas"), selTam = document.getElementById("tamano_papel");
+          const carrusel = document.getElementById("carrusel-imagenes"), b64Input = document.getElementById("imagen_editada_base64"), jsonHojasInput = document.getElementById("imagenes_editadas_json");
+          const canvas = document.getElementById("canvas-preview"), ctx = canvas.getContext("2d");
+          const imgThumbSheet = document.getElementById("img-hoja-preview");
+          const modalEditor = document.getElementById("modal-editor-fotos");
+          const inHojasEst = document.getElementById("hojas_estimadas"), inMetodoPago = document.getElementById("metodo_pago");
+
+          let modo = "doc", pasoActual = 1, hojasActuales = 1;
+          let W = 720, H = 960;
+          // Cada elemento en lienzo: { img, url, nombre, x, y, w, h, rot, cropT, cropR, cropB, cropL, brillo, contraste, saturacion }
+          let fotosSubidas = [], hojasItems = [[]], hojaAct = 0, items = [], idxSel = 0;
+          let historial = [], histPos = -1;
+          let ajusteActivo = "brillo", zonaTransferencia = null, swipeStart = null;
+          let plantillaActual = { nombre: "1 por hoja", filas: 1, cols: 1, orient: "vertical", margen: 4, espacio: 3 };
+
+          function clonarHoja(arr) {
+            return (arr || []).map(it => ({
+              img: it.img, url: it.url, nombre: it.nombre,
+              x: it.x, y: it.y, w: it.w, h: it.h, rot: it.rot,
+              cropT: it.cropT, cropR: it.cropR, cropB: it.cropB, cropL: it.cropL,
+              brillo: it.brillo, contraste: it.contraste, saturacion: it.saturacion
+            }));
+          }
+          function clonarEstado() {
+            hojasItems[hojaAct] = items;
+            return {
+              hojas: hojasItems.map(h => clonarHoja(h)),
+              hojaAct: hojaAct,
+              tpl: { ...plantillaActual },
+              W: W,
+              H: H,
+              idxSel: idxSel
+            };
+          }
+          function restaurarSnapshot(snap) {
+            if (!snap) return;
+            W = snap.W; H = snap.H;
+            plantillaActual = { ...snap.tpl };
+            hojasItems = snap.hojas.map(h => clonarHoja(h));
+            hojaAct = Math.max(0, Math.min(hojasItems.length - 1, snap.hojaAct || 0));
+            items = hojasItems[hojaAct];
+            idxSel = Math.max(0, Math.min(items.length - 1, snap.idxSel || 0));
+            document.querySelectorAll(".canva-tpl-card").forEach(b => {
+              const match = b.dataset.filas === String(plantillaActual.filas)
+                && b.dataset.cols === String(plantillaActual.cols)
+                && (b.dataset.orient || "vertical") === (plantillaActual.orient || "vertical");
+              b.classList.toggle("active", match);
+            });
+            actualizarBarraHojas();
+            renderCarrusel();
+            actualizarControlesAjuste();
+            dibujar(true);
+          }
+          function guardarSnapshot() {
+            historial = historial.slice(0, histPos + 1);
+            historial.push(clonarEstado());
+            if (historial.length > 25) historial.shift();
+            histPos = historial.length - 1;
+          }
+
+          window.irPaso = function (n) {
+            actualizarEtiquetasColor();
+            pasoActual = n;
+            document.querySelectorAll(".paso-panel").forEach((el, idx) => { el.style.display = (idx + 1 === n) ? "block" : "none"; });
+            document.querySelectorAll(".step-pill").forEach((el) => {
+              const s = parseInt(el.dataset.step, 10);
+              el.classList.remove("active", "done");
+              if (s === n) el.classList.add("active");
+              else if (s < n) el.classList.add("done");
+            });
+            if (n === 2) {
+              chipNom.textContent = inNom.value.trim() || "Cliente";
+              if (modo === "img" && items.length) {
+                fileStatus.textContent = items.length === 1 ? `Imagen lista: ${items[0].nombre}` : `${items.length} imágenes listas para editar`;
+              } else if (modo === "doc" && inFile.files.length) {
+                fileStatus.textContent = `Documento listo: ${inFile.files[0].name}`;
+              }
+            }
+            if (n === 3) { actualizarResumen(); if (typeof actualizarGuiaPaso3 === "function") actualizarGuiaPaso3(); }
+
+          };
+          document.querySelectorAll(".step-pill").forEach((el) => {
+            el.addEventListener("click", () => { const s = parseInt(el.dataset.step, 10); if (s <= pasoActual) window.irPaso(s); });
+          });
+          function _lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return ""; } }
+          function _lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+          if (_lsGet(K_NOM)) { inNom.value = _lsGet(K_NOM); inTel.value = _lsGet(K_TEL) || ""; window.irPaso(2); }
+          document.getElementById("btn-cambiar-cliente").addEventListener("click", () => window.irPaso(1));
+          document.getElementById("btn-p1-next").addEventListener("click", () => { if (!inNom.value.trim()) { inNom.focus(); return; } window.irPaso(2); });
+          window.avanzarDesdePaso2 = function () {
+            try {
+              if (modo === "doc" && !inFile.files.length && !archivoBlobMemoria) { fileStatus.textContent = "Primero selecciona un documento."; return; }
+              if (modo === "img" && !(items && items.length) && !(inFile.files && inFile.files.length)) { fileStatus.textContent = "Primero selecciona al menos una imagen."; return; }
+              if (modo === "foto") {
+                if (subFoto === "carnet" && !carnetFrenteObj && !carnetReversoObj) { fileStatus.textContent = "Toma o sube al menos 1 lado del carnet."; return; }
+                if (subFoto === "hojas" && !scanPaginas.length) { fileStatus.textContent = "Agrega al menos 1 página escaneada."; return; }
+                regenerarFotocopia();
+              }
+              window.irPaso(3);
+            } catch (err) {
+              if (fileStatus) fileStatus.textContent = "Error al avanzar: " + (err && err.message ? err.message : err);
+            }
+          };
+
+
+          let imgEsBN = false;
+          function actualizarEtiquetasColor() {
+            const bNb = document.getElementById("pill-color-nb");
+            const bCol = document.getElementById("pill-color-color");
+            if (!bNb || !bCol) return;
+            if (modo === "doc") {
+              bNb.textContent = "⚫ Blanco y Negro (Bs {{ "%.2f"|format(tarifas.precio_hoja) }})";
+              bCol.textContent = "🌈 Color (Bs {{ "%.2f"|format(tarifas.precio_color) }})";
+            } else {
+              bNb.textContent = "⚫ Blanco y Negro";
+              bCol.textContent = "🌈 Color";
+            }
+          }
+
+          function recalcular() {
+            actualizarEtiquetasColor();
+            const cop = Math.max(1, parseInt(inCopias.value || "1", 10));
+            const totH = hojasActuales * cop;
+            let precio = 0.5;
+            let totalBs = 0;
+
+            if (modo === "img" && hojasItems && hojasItems.length) {
+              hojasActuales = hojasItems.length;
+              const pImg = {{ tarifas.precio_imagen or 2.0 }};
+              const pImgG = {{ tarifas.precio_imagen_grande or 3.5 }};
+              const areaHoja = Math.max(1, W * H);
+              const hayGrande = hojasItems.some(hoja => (hoja || []).some(it => ((it.w * it.h) / areaHoja) >= 0.45));
+              selTipo.value = hayGrande ? "imagen_grande" : "imagen";
+              precio = hayGrande ? pImgG : pImg;
+              totalBs = (hojasActuales * cop) * precio;
+            } else {
+              const opt = selTipo.options[selTipo.selectedIndex];
+              precio = parseFloat((opt && opt.dataset.precio) || "0.5");
+              totalBs = totH * precio;
+            }
+
+            const umbral = {{ (tarifas.umbral_descuento_hojas or 150) if limites and limites.permite_libros else 999999 }};
+            const pctDesc = {{ (tarifas.descuento_libro_pct or 0) if limites and limites.permite_libros else 0 }};
+            if (pctDesc > 0 && totH >= umbral) { totalBs = totalBs * (1 - pctDesc / 100); }
+            inHojasEst.value = String(hojasActuales);
+            document.getElementById("calc-hojas").textContent = String(hojasActuales);
+            const uEl = document.getElementById("calc-unit");
+            if (uEl) uEl.textContent = (modo === "img" ? (selTipo.value === "imagen_grande" ? "Img. Grande · " : "Img. · ") : "") + "Bs " + precio.toFixed(2);
+            document.getElementById("calc-total").textContent = totalBs.toFixed(2);
+          }
+
+          function actualizarResumen() {
+            if (typeof actualizarBotonPrevia === "function") actualizarBotonPrevia();
+            recalcular();
+            const rai = document.getElementById("rev-archivo-inline");
+            if (rai) {
+              rai.textContent = (modo === "img" || modo === "foto")
+                ? `${hojasActuales} hoja(s) (${plantillaActual.nombre})`
+                : (archivoNombreMemoria || inFile.files[0]?.name || "Documento");
+            }
+          }
+
+          function actualizarBarraHojas() {
+            const tot = hojasItems.length;
+            const lbl = document.getElementById("lbl-hoja-actual");
+            const lbl3 = document.getElementById("lbl-hojas-fotos");
+            if (lbl) lbl.textContent = `Hoja ${hojaAct + 1} / ${tot}`;
+            const bAnt = document.getElementById("btn-hoja-ant");
+            const bSig = document.getElementById("btn-hoja-sig");
+            if (bAnt) bAnt.style.display = tot > 1 ? "flex" : "none";
+            if (bSig) bSig.style.display = tot > 1 ? "flex" : "none";
+            if (lbl3) lbl3.textContent = tot === 1 ? "1 hoja" : `${tot} hojas`;
+          }
+
+          function dimensionesHoja(orient) {
+            const tam = (selTam && selTam.value) ? selTam.value : "carta";
+            const baseW = 720;
+            const baseH = (tam === "oficio") ? 1100 : 932;
+            return orient === "horizontal" ? { w: baseH, h: baseW } : { w: baseW, h: baseH };
+          }
+          function mostrarToastEditor(msg) {
+            const el = document.getElementById("canva-toast");
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.add("show");
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.remove("show"), 1800);
+          }
+          function validarTamanoElegido() {
+            const aviso = document.getElementById("tam-aviso");
+            if (selTam && !selTam.value) {
+              selTam.classList.add("tam-destello");
+              if (aviso) {
+                aviso.style.display = "block";
+                aviso.textContent = "⚠️ Primero elige Carta u Oficio para continuar";
+              }
+              selTam.focus();
+              selTam.scrollIntoView({ behavior: "smooth", block: "center" });
+              return false;
+            }
+            return true;
+          }
+          function sincronizarBotonesTam() {
+            const tam = (selTam && selTam.value) ? selTam.value : "carta";
+            const bC = document.getElementById("btn-tam-carta");
+            const bO = document.getElementById("btn-tam-oficio");
+            if (bC) bC.classList.toggle("active", tam === "carta");
+            if (bO) bO.classList.toggle("active", tam === "oficio");
+            const aviso = document.getElementById("tam-aviso");
+            if (selTam && selTam.value) {
+              selTam.classList.remove("tam-destello");
+              if (aviso) aviso.style.display = "none";
+            } else {
+              selTam && selTam.classList.add("tam-destello");
+              if (aviso) aviso.style.display = "block";
+            }
+          }
+          function limitarDentroDeHoja(it) {
+            if (!it) return;
+            if (it.w > W) { const k = W / it.w; it.w = W; it.h = it.h * k; }
+            if (it.h > H) { const k = H / it.h; it.h = H; it.w = it.w * k; }
+            it.x = Math.max(0, Math.min(W - it.w, it.x));
+            it.y = Math.max(0, Math.min(H - it.h, it.y));
+          }
+          function cambiarTamanoHoja(nuevoTam) {
+            if (selTam && nuevoTam) selTam.value = nuevoTam;
+            sincronizarBotonesTam();
+            const d = dimensionesHoja(plantillaActual.orient || "vertical");
+            const oldW = W, oldH = H;
+            W = d.w; H = d.h;
+            hojasItems.forEach(hoja => {
+              (hoja || []).forEach(it => {
+                it.x = it.x * (W / Math.max(1, oldW));
+                it.y = it.y * (H / Math.max(1, oldH));
+                it.w = Math.min(W, it.w);
+                it.h = Math.min(H, it.h);
+                limitarDentroDeHoja(it);
+              });
+            });
+            if (items.length) { guardarSnapshot(); dibujar(true); exportarHojaLimpia(); }
+          }
+          if (selTam) {
+            selTam.addEventListener("change", () => {
+              sincronizarBotonesTam();
+              if (selTam.value) cambiarTamanoHoja(selTam.value);
+            });
+          }
+          document.querySelectorAll(".canva-tam-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+              cambiarTamanoHoja(btn.dataset.tam);
+              mostrarToastEditor(btn.dataset.tam === "oficio" ? "Hoja Oficio (21.6 × 33 cm)" : "Hoja Carta (21.6 × 27.9 cm)");
+            });
+          });
+
+          function acomodarEnPlantilla(tpl, fuenteUnica) {
+            plantillaActual = tpl;
+            const dim = dimensionesHoja(tpl.orient || "vertical");
+            W = dim.w;
+            H = dim.h;
+            const mX = W * (tpl.margen / 100), mY = H * (tpl.margen / 100);
+            const gX = W * (tpl.espacio / 100), gY = H * (tpl.espacio / 100);
+            const cellW = (W - 2 * mX - (tpl.cols - 1) * gX) / tpl.cols;
+            const cellH = (H - 2 * mY - (tpl.filas - 1) * gY) / tpl.filas;
+            const porHoja = Math.max(1, tpl.filas * tpl.cols);
+            const origen = fotosSubidas.length ? fotosSubidas : items;
+            if (!origen.length) return;
+
+            if (fuenteUnica) {
+              const ref = items[idxSel] || origen[0];
+              const hoja = [];
+              for (let i = 0; i < porHoja; i++) {
+                const r = Math.floor(i / tpl.cols), c = i % tpl.cols;
+                const cx = mX + c * (cellW + gX), cy = mY + r * (cellH + gY);
+                const ratio = ref.img.width / Math.max(1, ref.img.height);
+                let dw = cellW, dh = dw / ratio;
+                if (dh > cellH) { dh = cellH; dw = dh * ratio; }
+                hoja.push({
+                  img: ref.img, url: ref.url, nombre: ref.nombre,
+                  x: cx + (cellW - dw) / 2, y: cy + (cellH - dh) / 2, w: dw, h: dh,
+                  rot: ref.rot || 0, cropT: 0, cropR: 0, cropB: 0, cropL: 0,
+                  brillo: ref.brillo || 100, contraste: ref.contraste || 100, saturacion: ref.saturacion ?? 100
+                });
+              }
+              hojasItems[hojaAct] = hoja;
+              items = hojasItems[hojaAct];
+              idxSel = 0;
+              actualizarBarraHojas();
+              guardarSnapshot();
+              renderCarrusel();
+              dibujar(true);
+              return;
+            }
+            hojasItems = [];
+            if (origen.length) {
+              const numHojas = Math.ceil(origen.length / porHoja);
+              for (let h = 0; h < numHojas; h++) {
+                const hoja = [];
+                const slice = origen.slice(h * porHoja, (h + 1) * porHoja);
+                slice.forEach((ref, i) => {
+                  const r = Math.floor(i / tpl.cols), c = i % tpl.cols;
+                  const cx = mX + c * (cellW + gX), cy = mY + r * (cellH + gY);
+                  const ratio = ref.img.width / Math.max(1, ref.img.height);
+                  let dw = cellW, dh = dw / ratio;
+                  if (dh > cellH) { dh = cellH; dw = dh * ratio; }
+                  hoja.push({
+                    img: ref.img, url: ref.url, nombre: ref.nombre,
+                    x: cx + (cellW - dw) / 2, y: cy + (cellH - dh) / 2, w: dw, h: dh,
+                    rot: ref.rot || 0, cropT: 0, cropR: 0, cropB: 0, cropL: 0,
+                    brillo: ref.brillo || 100, contraste: ref.contraste || 100, saturacion: ref.saturacion ?? 100
+                  });
+                });
+                hojasItems.push(hoja);
+              }
+            }
+            if (!hojasItems.length) hojasItems = [[]];
+            hojaAct = 0;
+            items = hojasItems[0];
+            idxSel = 0;
+            actualizarBarraHojas();
+            guardarSnapshot();
+            renderCarrusel();
+            dibujar(true);
+          }
+
+          function rotarFuente90(it) {
+            const src = it.img;
+            const c = document.createElement("canvas");
+            c.width = src.height;
+            c.height = src.width;
+            const cctx = c.getContext("2d");
+            cctx.translate(c.width / 2, c.height / 2);
+            cctx.rotate(Math.PI / 2);
+            cctx.drawImage(src, -src.width / 2, -src.height / 2);
+            it.img = c;
+            it.rot = 0;
+            const tmpW = it.w;
+            it.w = it.h;
+            it.h = tmpW;
+            const tT = it.cropT, tR = it.cropR, tB = it.cropB, tL = it.cropL;
+            it.cropT = tL; it.cropR = tT; it.cropB = tR; it.cropL = tB;
+            it.x = Math.max(0, Math.min(W - it.w, it.x));
+            it.y = Math.max(0, Math.min(H - it.h, it.y));
+          }
+
+          function handlesItem(it) {
+            const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+            const rotX = Math.max(24, Math.min(W - 24, cx));
+            const rotY = (it.y + it.h + 34 <= H - 16) ? (it.y + it.h + 30) : Math.max(24, it.y - 30);
+            return {
+              tl: { x: it.x, y: it.y }, tr: { x: it.x + it.w, y: it.y },
+              bl: { x: it.x, y: it.y + it.h }, br: { x: it.x + it.w, y: it.y + it.h },
+              ct: { x: cx, y: it.y }, cb: { x: cx, y: it.y + it.h },
+              cl: { x: it.x, y: cy }, cr: { x: it.x + it.w, y: cy },
+              rot: { x: rotX, y: rotY }
+            };
+          }
+
+          let modoRecorte = false;
+          function _dimsCmHoja() {
+            const esOf = (document.getElementById("tamano_papel") && document.getElementById("tamano_papel").value === "oficio");
+            return { wCm: 21.6, hCm: esOf ? 33.0 : 27.9 };
+          }
+
+          function _ajustarEscalaCanvas() {
+            const st = document.getElementById("editor-stage");
+            if (!st) return;
+            const sw = st.clientWidth, sh = st.clientHeight;
+            if (sw > 0 && sh > 0) {
+              const esc = Math.min(sw / W, sh / H);
+              canvas.style.width = Math.floor(W * esc) + "px";
+              canvas.style.height = Math.floor(H * esc) + "px";
+            }
+          }
+          window.addEventListener("resize", () => {
+            if (modalEditor && modalEditor.classList.contains("open")) _ajustarEscalaCanvas();
+          });
+
+          function dibujar(conControles) {
+            canvas.width = W;
+            canvas.height = H;
+            if (conControles) _ajustarEscalaCanvas();
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, W, H);
+            const { wCm, hCm } = _dimsCmHoja();
+            const pxPorCmX = W / wCm;
+            const pxPorCmY = H / hCm;
+            if (conControles) {
+              ctx.save();
+              ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
+              ctx.fillRect(0, 0, W, 20);
+              ctx.fillRect(0, 0, 22, H);
+              ctx.strokeStyle = "#94a3b8";
+              ctx.fillStyle = "#334155";
+              ctx.font = "bold 9px sans-serif";
+              ctx.lineWidth = 1;
+              for (let c = 0; c <= Math.floor(wCm); c++) {
+                const rx = c * pxPorCmX;
+                ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx, c % 2 === 0 ? 12 : 7); ctx.stroke();
+                if (c > 0 && c % 2 === 0 && rx < W - 14) { ctx.fillText(String(c), rx + 2, 17); }
+              }
+              for (let c = 0; c <= Math.floor(hCm); c++) {
+                const ry = c * pxPorCmY;
+                ctx.beginPath(); ctx.moveTo(0, ry); ctx.lineTo(c % 2 === 0 ? 12 : 7, ry); ctx.stroke();
+                if (c > 0 && c % 2 === 0 && ry < H - 10) { ctx.fillText(String(c), 2, ry + 9); }
+              }
+              ctx.restore();
+            }
+
+            items.forEach((it, idx) => {
+              const sx = it.img.width * it.cropL, sy = it.img.height * it.cropT;
+              const sw = Math.max(4, it.img.width * (1 - it.cropL - it.cropR));
+              const sh = Math.max(4, it.img.height * (1 - it.cropT - it.cropB));
+              ctx.save();
+              ctx.filter = `brightness(${it.brillo}%) contrast(${it.contraste}%) saturate(${it.saturacion}%)`;
+              const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+              ctx.drawImage(it.img, sx, sy, sw, sh, it.x, it.y, it.w, it.h);
+              ctx.restore();
+
+              if (conControles && idx === idxSel) {
+                ctx.save();
+                // Guías de lado a lado y de cabeza a pie hasta las reglas en cm
+                ctx.setLineDash([5, 4]);
+                ctx.strokeStyle = "rgba(37, 99, 235, 0.55)";
+                ctx.lineWidth = 1.5;
+                [it.x, it.x + it.w].forEach(gx => {
+                  ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+                });
+                [it.y, it.y + it.h].forEach(gy => {
+                  ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+                });
+                ctx.setLineDash([]);
+
+                ctx.strokeStyle = modoRecorte ? "#f97316" : "#2563eb";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(it.x, it.y, it.w, it.h);
+
+                const hd = handlesItem(it);
+                if (!modoRecorte) {
+                  // 8 tiradores azules (4 esquinas + 4 lados para estirar/achicar)
+                  [hd.tl, hd.tr, hd.bl, hd.br, hd.ct, hd.cb, hd.cl, hd.cr].forEach(p => {
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+                    ctx.fillStyle = "#ffffff"; ctx.fill();
+                    ctx.lineWidth = 2.5; ctx.strokeStyle = "#2563eb"; ctx.stroke();
+                  });
+                } else {
+                  // 4 barritas naranjas (recortar de los 4 lados)
+                  ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2.5;
+                  [[hd.ct.x - 16, hd.ct.y - 5, 32, 10], [hd.cb.x - 16, hd.cb.y - 5, 32, 10],
+                   [hd.cl.x - 5, hd.cl.y - 16, 10, 32], [hd.cr.x - 5, hd.cr.y - 16, 10, 32]].forEach(b => {
+                    ctx.beginPath(); ctx.roundRect(b[0], b[1], b[2], b[3], 4); ctx.fill(); ctx.stroke();
+                  });
+                }
+                // Etiqueta flotante con medida exacta en cm
+                const cmW = (it.w / pxPorCmX).toFixed(1);
+                const cmH = (it.h / pxPorCmY).toFixed(1);
+                const lblEl = document.getElementById("lbl-medida-live");
+                if (lblEl) lblEl.textContent = `${cmW} × ${cmH} cm`;
+                const txtDim = `${cmW} × ${cmH} cm`;
+                const bW = 94, bH = 22;
+                const bx = Math.max(24, Math.min(W - bW - 4, it.x + it.w / 2 - bW / 2));
+                const by = it.y >= 46 ? it.y - 26 : Math.min(H - 26, it.y + 6);
+                ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+                ctx.beginPath(); ctx.roundRect(bx, by, bW, bH, 6); ctx.fill();
+                ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(txtDim, bx + bW / 2, by + bH / 2);
+
+
+                ctx.restore();
+              }
+            });
+            if (conControles && zonaTransferencia) {
+              ctx.save();
+              ctx.fillStyle = "rgba(249, 115, 22, 0.22)";
+              ctx.strokeStyle = "#f97316";
+              ctx.lineWidth = 4;
+              if (zonaTransferencia === "der") {
+                ctx.fillRect(W - 76, 0, 76, H);
+                ctx.strokeRect(W - 76, 2, 74, H - 4);
+                ctx.fillStyle = "#9a3412";
+                ctx.font = "bold 18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(hojaAct < hojasItems.length - 1 ? "Hoja " + (hojaAct + 2) + " →" : "+ Nueva →", W - 38, H / 2);
+              } else if (zonaTransferencia === "izq" && hojaAct > 0) {
+                ctx.fillRect(0, 0, 76, H);
+                ctx.strokeRect(2, 2, 74, H - 4);
+                ctx.fillStyle = "#9a3412";
+                ctx.font = "bold 18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("← Hoja " + hojaAct, 38, H / 2);
+              }
+              ctx.restore();
+            }
+          }
+
+          function exportarHojaLimpia() {
+            hojasItems[hojaAct] = items;
+            const lista = [];
+            const prevItems = items;
+            for (let h = 0; h < hojasItems.length; h++) {
+              items = hojasItems[h];
+              // Exportar a 2x resolución (1440 px) para impresión súper nítida
+              const expCan = document.createElement("canvas");
+              expCan.width = W * 2;
+              expCan.height = H * 2;
+              const ectx = expCan.getContext("2d");
+              ectx.fillStyle = "#ffffff";
+              ectx.fillRect(0, 0, expCan.width, expCan.height);
+              items.forEach((it) => {
+                const sx = it.img.width * it.cropL, sy = it.img.height * it.cropT;
+                const sw = Math.max(4, it.img.width * (1 - it.cropL - it.cropR));
+                const sh = Math.max(4, it.img.height * (1 - it.cropT - it.cropB));
+                ectx.save();
+                ectx.filter = `brightness(${it.brillo}%) contrast(${it.contraste}%) saturate(${it.saturacion}%)`;
+                ectx.drawImage(it.img, sx, sy, sw, sh, it.x * 2, it.y * 2, it.w * 2, it.h * 2);
+                ectx.restore();
+              });
+              lista.push(expCan.toDataURL("image/jpeg", 0.93));
+            }
+            dibujar(false);
+            items = prevItems;
+            b64Input.value = lista[0] || "";
+            jsonHojasInput.value = lista.length > 1 ? JSON.stringify(lista) : "";
+            imgThumbSheet.src = lista[hojaAct] || lista[0] || "";
+            hojasActuales = Math.max(1, lista.length);
+            actualizarBarraHojas();
+            recalcular();
+          }
+
+          function renderCarrusel() {
+            carrusel.innerHTML = "";
+            items.forEach((it, idx) => {
+              const wrap = document.createElement("div");
+              wrap.className = "thumb-item" + (idx === idxSel ? " selected" : "");
+              const im = document.createElement("img");
+              im.src = it.url;
+              im.onclick = () => { idxSel = idx; renderCarrusel(); actualizarControlesAjuste(); dibujar(true); };
+              const bx = document.createElement("button");
+              bx.type = "button"; bx.className = "thumb-del"; bx.textContent = "×";
+              bx.onclick = (e) => {
+                e.stopPropagation();
+                const borrada = items.splice(idx, 1)[0];
+                if (borrada) { fotosSubidas = fotosSubidas.filter(f => f.url !== borrada.url); }
+                if (idxSel >= items.length) idxSel = Math.max(0, items.length - 1);
+                guardarSnapshot(); renderCarrusel();
+                if (items.length) dibujar(true);
+                else { modalEditor.classList.remove("open"); fileStatus.textContent = "Aún no elegiste ninguna imagen."; }
+              };
+              wrap.appendChild(im); wrap.appendChild(bx); carrusel.appendChild(wrap);
+            });
+          }
+
+          function actualizarControlesAjuste() {
+            const it = items[idxSel];
+            if (!it) return;
+            document.getElementById("ed-foto-label").textContent = `Foto ${idxSel + 1}/${items.length}: arrastra bordes para recortar o esquinas para escalar`;
+            const val = it[ajusteActivo];
+            document.getElementById("slider-ajuste").value = String(val);
+            document.getElementById("lbl-ajuste-val").textContent = val + "%";
+          }
+
+          // Interacción directa sobre el canvas (mover, escalar esquinas, recortar bordes, rotar)
+          let accionDrag = null, startPt = null, startItem = null;
+          function ptCanvas(e) {
+            const r = canvas.getBoundingClientRect();
+            return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+          }
+          function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+          const editorStage = document.getElementById("editor-stage");
+          editorStage.addEventListener("pointerdown", (e) => {
+            if (e.target === editorStage) {
+              swipeStart = { x: e.clientX, y: e.clientY };
+            }
+          });
+
+          canvas.addEventListener("pointerdown", (e) => {
+            const shEl = document.querySelector(".canva-sheet");
+            if (shEl) shEl.style.display = "none";
+            e.preventDefault();
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            const p = ptCanvas(e);
+            const it = items[idxSel];
+            if (it) {
+              const hd = handlesItem(it);
+
+              for (const k of ["tl", "tr", "bl", "br", "ct", "cb", "cl", "cr"]) {
+                if (dist(p, hd[k]) < 42) {
+                  accionDrag = k; startPt = p; startItem = { ...it }; return;
+                }
+              }
+            }
+            for (let i = items.length - 1; i >= 0; i--) {
+              const f = items[i];
+              if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) {
+                idxSel = i; accionDrag = "move"; startPt = p; startItem = { ...f };
+                renderCarrusel(); actualizarControlesAjuste(); dibujar(true); return;
+              }
+            }
+            swipeStart = { x: e.clientX, y: e.clientY };
+          });
+
+          window.addEventListener("pointermove", (e) => {
+            if (!accionDrag || !items[idxSel]) return;
+            e.preventDefault();
+            const p = ptCanvas(e);
+            const dx = p.x - startPt.x, dy = p.y - startPt.y;
+            const it = items[idxSel];
+            if (accionDrag === "move") {
+              it.x = startItem.x + dx; it.y = startItem.y + dy;
+              it.y = Math.max(0, Math.min(H - it.h, it.y));
+              if (p.x > W - 28 || it.x + it.w * 0.72 > W) {
+                zonaTransferencia = "der";
+              } else if ((p.x < 28 || it.x + it.w * 0.28 < 0) && hojaAct > 0) {
+                zonaTransferencia = "izq";
+              } else {
+                zonaTransferencia = null;
+                it.x = Math.max(0, Math.min(W - it.w, it.x));
+              }
+            } else if (accionDrag === "br") {
+              const esc = Math.max(0.15, (startItem.w + dx) / Math.max(10, startItem.w));
+              it.w = startItem.w * esc; it.h = startItem.h * esc;
+            } else if (accionDrag === "tl") {
+              const esc = Math.max(0.15, (startItem.w - dx) / Math.max(10, startItem.w));
+              it.w = startItem.w * esc; it.h = startItem.h * esc;
+              it.x = startItem.x + (startItem.w - it.w); it.y = startItem.y + (startItem.h - it.h);
+            } else if (accionDrag === "tr") {
+              const esc = Math.max(0.15, (startItem.w + dx) / Math.max(10, startItem.w));
+              it.w = startItem.w * esc; it.h = startItem.h * esc;
+              it.y = startItem.y + (startItem.h - it.h);
+            } else if (accionDrag === "bl") {
+              const esc = Math.max(0.15, (startItem.w - dx) / Math.max(10, startItem.w));
+              it.w = startItem.w * esc; it.h = startItem.h * esc;
+              it.x = startItem.x + (startItem.w - it.w);
+            } else if (!modoRecorte && (accionDrag === "cl" || accionDrag === "cr" || accionDrag === "ct" || accionDrag === "cb")) {
+              if (accionDrag === "cr") {
+                it.w = Math.max(24, startItem.w + dx);
+              } else if (accionDrag === "cl") {
+                const nw = Math.max(24, startItem.w - dx);
+                it.x = startItem.x + (startItem.w - nw);
+                it.w = nw;
+              } else if (accionDrag === "cb") {
+                it.h = Math.max(24, startItem.h + dy);
+              } else if (accionDrag === "ct") {
+                const nh = Math.max(24, startItem.h - dy);
+                it.y = startItem.y + (startItem.h - nh);
+                it.h = nh;
+              }
+            } else if (modoRecorte && (accionDrag === "cl" || accionDrag === "cr" || accionDrag === "ct" || accionDrag === "cb")) {
+              const visWFrac = Math.max(0.10, 1 - startItem.cropL - startItem.cropR);
+              const visHFrac = Math.max(0.10, 1 - startItem.cropT - startItem.cropB);
+              const fullW = startItem.w / visWFrac;
+              const fullH = startItem.h / visHFrac;
+              if (accionDrag === "cl") {
+                const maxL = Math.max(0, 0.90 - startItem.cropR - (30 / Math.max(40, fullW)));
+                it.cropL = Math.max(0, Math.min(maxL, startItem.cropL + dx / fullW));
+                const realDx = (it.cropL - startItem.cropL) * fullW;
+                it.x = startItem.x + realDx;
+                it.w = Math.max(30, startItem.w - realDx);
+              } else if (accionDrag === "cr") {
+                const maxR = Math.max(0, 0.90 - startItem.cropL - (30 / Math.max(40, fullW)));
+                it.cropR = Math.max(0, Math.min(maxR, startItem.cropR - dx / fullW));
+                const realDx = (startItem.cropR - it.cropR) * fullW;
+                it.w = Math.max(30, startItem.w + realDx);
+              } else if (accionDrag === "ct") {
+                const maxT = Math.max(0, 0.90 - startItem.cropB - (30 / Math.max(40, fullH)));
+                it.cropT = Math.max(0, Math.min(maxT, startItem.cropT + dy / fullH));
+                const realDy = (it.cropT - startItem.cropT) * fullH;
+                it.y = startItem.y + realDy;
+                it.h = Math.max(30, startItem.h - realDy);
+              } else if (accionDrag === "cb") {
+                const maxB = Math.max(0, 0.90 - startItem.cropT - (30 / Math.max(40, fullH)));
+                it.cropB = Math.max(0, Math.min(maxB, startItem.cropB - dy / fullH));
+                const realDy = (startItem.cropB - it.cropB) * fullH;
+                it.h = Math.max(30, startItem.h + realDy);
+              }
+            }
+            if (accionDrag !== "move") limitarDentroDeHoja(it);
+            dibujar(true);
+          });
+
+          
+          const btnBlanco = document.getElementById("btn-modo-blanco");
+          const txtIn = document.getElementById("txt-hoja-input");
+          const txtFont = document.getElementById("txt-hoja-font");
+          const txtColor = document.getElementById("txt-hoja-color");
+          const txtBold = document.getElementById("txt-hoja-bold");
+          const txtAplicar = document.getElementById("txt-hoja-aplicar");
+          let txtNegrita = true;
+
+          function renderizarTextoACanvas(texto, fuente, color, negrita) {
+            const lineas = (texto || "IMPRIME YA").split(/\r?\n/).map(l => l || " ");
+            const c = document.createElement("canvas");
+            const cx = c.getContext("2d");
+            const fSize = 110;
+            const fontCss = `${negrita ? "900" : "600"} ${fSize}px ${fuente || "Impact, sans-serif"}`;
+            cx.font = fontCss;
+            let maxW = 180;
+            lineas.forEach(l => { maxW = Math.max(maxW, cx.measureText(l).width + 36); });
+            const lineH = fSize * 1.18;
+            c.width = Math.min(2000, Math.ceil(maxW));
+            c.height = Math.max(140, Math.ceil(lineas.length * lineH + 28));
+            cx.font = fontCss;
+            cx.fillStyle = color || "#0f172a";
+            cx.textAlign = "center";
+            cx.textBaseline = "middle";
+            lineas.forEach((l, i) => {
+              cx.fillText(l, c.width / 2, 14 + lineH * (i + 0.5));
+            });
+            return c;
+          }
+
+          if (txtBold) {
+            txtBold.onclick = () => {
+              txtNegrita = !txtNegrita;
+              txtBold.classList.toggle("active", txtNegrita);
+            };
+          }
+          document.querySelectorAll(".txt-swatch").forEach(sw => {
+            sw.onclick = () => {
+              if (txtColor) txtColor.value = sw.dataset.c || "#0f172a";
+            };
+          });
+          if (txtAplicar) {
+            txtAplicar.onclick = () => {
+              const val = (txtIn ? txtIn.value : "").trim();
+              if (!val) { if (txtIn) txtIn.focus(); return; }
+              const cTxt = renderizarTextoACanvas(val, txtFont ? txtFont.value : "Impact, sans-serif", txtColor ? txtColor.value : "#0f172a", txtNegrita);
+              const ratio = cTxt.width / Math.max(1, cTxt.height);
+              const dw = Math.min(W * 0.84, Math.max(W * 0.45, cTxt.width * 0.5));
+              const dh = dw / ratio;
+              const nuevoIt = {
+                img: cTxt, url: "", nombre: "Texto", tipoItem: "texto",
+                x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh,
+                rot: 0, cropT: 0, cropR: 0, cropB: 0, cropL: 0,
+                brillo: 100, contraste: 100, saturacion: 100
+              };
+              items.push(nuevoIt);
+              idxSel = items.length - 1;
+              guardarSnapshot();
+              dibujar(true);
+              exportarHojaLimpia();
+              actualizarEstadoPaso2();
+              if (txtIn) txtIn.value = "";
+              document.querySelectorAll(".canva-sheet").forEach(s => s.style.display = "none");
+            };
+          }
+          if (btnBlanco) {
+            btnBlanco.onclick = () => {
+              setModo("img", false);
+              if (selTipo && selTipo.querySelector('option[value="color"]')) {
+                selTipo.value = "color";
+              }
+              if (!hojasItems.length) hojasItems = [[]];
+              items = hojasItems[hojaAct] || [];
+              if (modalEditor) modalEditor.style.display = "flex";
+              recalcularHoja();
+              dibujar(true);
+              document.querySelectorAll(".canva-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "texto"));
+              document.querySelectorAll(".canva-tab-panel").forEach(p => p.style.display = (p.id === "tab-texto") ? "block" : "none");
+              const sh = document.querySelector(".canva-sheet");
+              if (sh) sh.style.display = "block";
+              setTimeout(() => { if (txtIn) txtIn.focus(); }, 120);
+            };
+          }
+
+          const btnRotFooter = document.getElementById("btn-rotar-footer");
+          if (btnRotFooter) {
+            btnRotFooter.onclick = () => {
+              const it = items[idxSel];
+              if (!it) return;
+              rotarFuente90(it);
+              limitarDentroDeHoja(it);
+              guardarSnapshot();
+              dibujar(true);
+            };
+          }
+          const btnModoEd = document.getElementById("btn-modo-ed");
+          if (btnModoEd) {
+            btnModoEd.onclick = () => {
+              modoRecorte = !modoRecorte;
+              btnModoEd.textContent = modoRecorte ? "📐 Tamaño" : "✂️ Cortar";
+              btnModoEd.style.background = modoRecorte ? "#f97316" : "#2563eb";
+              btnModoEd.style.borderColor = modoRecorte ? "#f97316" : "#2563eb";
+              mostrarToastEditor(modoRecorte ? "Arrastra los 4 lados naranjas para cortar" : "Arrastra esquinas o lados azules (en cm)");
+              dibujar(true);
+            };
+          }
+          const btnBorrarCentro = document.getElementById("btn-borrar-centro");
+          if (btnBorrarCentro) {
+            btnBorrarCentro.onclick = () => {
+              if (items.length > 0 && idxSel >= 0 && idxSel < items.length) {
+                items.splice(idxSel, 1);
+                if (idxSel >= items.length) idxSel = Math.max(0, items.length - 1);
+                if (!items.length && hojasItems.length > 1) {
+                  hojasItems.splice(hojaAct, 1);
+                  hojaAct = Math.max(0, Math.min(hojaAct, hojasItems.length - 1));
+                  items = hojasItems[hojaAct];
+                  idxSel = 0;
+                }
+                guardarSnapshot();
+                actualizarBarraHojas();
+                renderCarrusel();
+                dibujar(true);
+                mostrarToastEditor("Eliminado");
+              } else if (hojasItems.length > 1) {
+                hojasItems.splice(hojaAct, 1);
+                hojaAct = Math.max(0, Math.min(hojaAct, hojasItems.length - 1));
+                items = hojasItems[hojaAct];
+                idxSel = 0;
+                guardarSnapshot();
+                actualizarBarraHojas();
+                dibujar(true);
+              } else {
+                const lblLive = document.getElementById("lbl-medida-live");
+                if (lblLive) lblLive.textContent = "— cm";
+                cerrarEditorYGuardar();
+              }
+            };
+          }
+          window.addEventListener("pointerup", (e) => {
+            if (swipeStart && !accionDrag) {
+              const sdx = e.clientX - swipeStart.x;
+              const sdy = e.clientY - swipeStart.y;
+              swipeStart = null;
+              if (Math.abs(sdx) > 55 && Math.abs(sdx) > Math.abs(sdy) * 1.35) {
+                if (sdx < 0 && hojaAct < hojasItems.length - 1) {
+                  hojasItems[hojaAct] = items; hojaAct++; items = hojasItems[hojaAct]; idxSel = 0;
+                  actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+                  mostrarToastEditor("Hoja " + (hojaAct + 1) + " / " + hojasItems.length);
+                } else if (sdx > 0 && hojaAct > 0) {
+                  hojasItems[hojaAct] = items; hojaAct--; items = hojasItems[hojaAct]; idxSel = 0;
+                  actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+                  mostrarToastEditor("Hoja " + (hojaAct + 1) + " / " + hojasItems.length);
+                }
+              }
+            }
+            swipeStart = null;
+            if (accionDrag) {
+              const it = items[idxSel];
+              if (accionDrag === "move" && it && zonaTransferencia) {
+                const dir = zonaTransferencia;
+                zonaTransferencia = null;
+                const movida = items.splice(idxSel, 1)[0];
+                hojasItems[hojaAct] = items;
+                let dest = hojaAct + (dir === "der" ? 1 : -1);
+                if (dest >= hojasItems.length) {
+                  hojasItems.push([]);
+                }
+                dest = Math.max(0, Math.min(hojasItems.length - 1, dest));
+                movida.x = Math.max(0, Math.min(W - movida.w, (W - movida.w) / 2));
+                movida.y = Math.max(0, Math.min(H - movida.h, (H - movida.h) / 2));
+                hojasItems[dest].push(movida);
+                hojaAct = dest;
+                items = hojasItems[hojaAct];
+                idxSel = items.length - 1;
+                actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste();
+                mostrarToastEditor("Foto pasada a Hoja " + (hojaAct + 1));
+              } else if (it) {
+                zonaTransferencia = null;
+                limitarDentroDeHoja(it);
+              }
+              accionDrag = null;
+              guardarSnapshot();
+              dibujar(true);
+            }
+          });
+
+          // Controles del sheet inferior
+          document.querySelectorAll(".canva-tab").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const shEl = document.querySelector(".canva-sheet");
+              const yaAct = btn.classList.contains("active") && shEl && shEl.style.display === "block";
+              if (yaAct) {
+                shEl.style.display = "none";
+                return;
+              }
+              if (shEl) shEl.style.display = "block";
+              document.querySelectorAll(".canva-tab").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              const t = btn.dataset.tab;
+              document.querySelectorAll(".canva-tab-panel").forEach(p => p.style.display = "none");
+              document.getElementById("tab-" + t).style.display = "block";
+              document.getElementById("sheet-titulo").textContent = btn.textContent.trim();
+            });
+          });
+
+          document.querySelectorAll(".canva-pill[data-adj]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              document.querySelectorAll(".canva-pill[data-adj]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              ajusteActivo = btn.dataset.adj;
+              actualizarControlesAjuste();
+            });
+          });
+
+          document.getElementById("slider-ajuste").addEventListener("input", (e) => {
+            const it = items[idxSel]; if (!it) return;
+            it[ajusteActivo] = parseInt(e.target.value, 10);
+            document.getElementById("lbl-ajuste-val").textContent = e.target.value + "%";
+            dibujar(true);
+          });
+          document.getElementById("slider-ajuste").addEventListener("change", guardarSnapshot);
+
+          document.getElementById("btn-rotar-90").addEventListener("click", () => {
+            const it = items[idxSel]; if (!it) return;
+            rotarFuente90(it);
+            guardarSnapshot(); dibujar(true);
+          });
+
+          document.getElementById("btn-ajuste-auto").addEventListener("click", () => {
+            const it = items[idxSel]; if (!it) return;
+            const mX = W * 0.04, mY = H * 0.04;
+            const maxW = W - 2 * mX, maxH = H - 2 * mY;
+            const ratio = it.img.width / Math.max(1, it.img.height);
+            let dw = maxW, dh = dw / ratio;
+            if (dh > maxH) { dh = maxH; dw = dh * ratio; }
+            it.w = dw; it.h = dh; it.x = (W - dw) / 2; it.y = (H - dh) / 2;
+            it.cropT = 0; it.cropR = 0; it.cropB = 0; it.cropL = 0;
+            it.brillo = 105; it.contraste = 108; it.saturacion = 105;
+            guardarSnapshot(); actualizarControlesAjuste(); dibujar(true);
+          });
+
+          document.getElementById("btn-restablecer").addEventListener("click", () => {
+            if (historial.length > 0) {
+              histPos = 0;
+              restaurarSnapshot(historial[0]);
+            } else {
+              acomodarEnPlantilla(plantillaActual, false);
+            }
+          });
+
+          document.querySelectorAll(".canva-tpl-card").forEach(btn => {
+            btn.addEventListener("click", () => {
+              document.querySelectorAll(".canva-tpl-card").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              acomodarEnPlantilla({
+                nombre: btn.innerText.split("\n")[1] || btn.dataset.id,
+                filas: parseInt(btn.dataset.filas || "1", 10),
+                cols: parseInt(btn.dataset.cols || "1", 10),
+                orient: btn.dataset.orient || "vertical",
+                margen: parseFloat(btn.dataset.margen || "4"),
+                espacio: parseFloat(btn.dataset.espacio || "3")
+              }, false);
+            });
+          });
+
+          document.querySelectorAll(".canva-pill[data-carnet]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const n = parseInt(btn.dataset.carnet, 10);
+              const cols = n <= 2 ? 1 : (n <= 6 ? 2 : 3);
+              const filas = Math.ceil(n / cols);
+              acomodarEnPlantilla({ nombre: `Carnet ${n}×`, filas, cols, orient: "vertical", margen: 4, espacio: 3 }, true);
+            });
+          });
+
+          document.getElementById("btn-duplicar-foto").addEventListener("click", () => {
+            const it = items[idxSel]; if (!it) return;
+            items.push({ ...it, x: Math.min(W - it.w, it.x + 24), y: Math.min(H - it.h, it.y + 24) });
+            idxSel = items.length - 1;
+            guardarSnapshot(); renderCarrusel(); dibujar(true);
+          });
+
+          document.getElementById("archivo-extra").addEventListener("change", (e) => {
+            Array.from(e.target.files || []).forEach(f => {
+              const url = URL.createObjectURL(f);
+              const obj = new Image();
+              obj.onload = () => {
+                const ratio = obj.width / Math.max(1, obj.height);
+                const dw = W * 0.55, dh = dw / ratio;
+                const nuevoIt = { img: obj, url, nombre: f.name, x: (W - dw)/2, y: (H - dh)/2, w: dw, h: dh, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 };
+                items.push(nuevoIt);
+                fotosSubidas.push({ ...nuevoIt });
+                idxSel = items.length - 1;
+                guardarSnapshot(); renderCarrusel(); dibujar(true);
+              };
+              obj.src = url;
+            });
+          });
+
+          document.getElementById("btn-undo").addEventListener("click", () => {
+            if (histPos > 0) { histPos--; restaurarSnapshot(historial[histPos]); }
+          });
+          document.getElementById("btn-redo").addEventListener("click", () => {
+            if (histPos < historial.length - 1) { histPos++; restaurarSnapshot(historial[histPos]); }
+          });
+
+          function abrirEditor() {
+            if (!items.length) return;
+            if (!validarTamanoElegido()) return;
+            sincronizarBotonesTam();
+            renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+            const shOpen = document.querySelector(".canva-sheet");
+            if (shOpen) shOpen.style.display = "none";
+            modalEditor.classList.add("open");
+            requestAnimationFrame(_ajustarEscalaCanvas);
+          }
+          function cerrarEditor() {
+            exportarHojaLimpia();
+            modalEditor.classList.remove("open");
+          }
+          
+          
+          document.getElementById("btn-nueva-hoja").addEventListener("click", () => {
+            hojasItems[hojaAct] = items;
+            hojasItems.push([]);
+            hojaAct = hojasItems.length - 1;
+            items = hojasItems[hojaAct];
+            idxSel = 0;
+            guardarSnapshot();
+            actualizarBarraHojas(); renderCarrusel(); dibujar(true);
+          });
+          const _bDelH = document.getElementById("btn-borrar-hoja"); if (_bDelH) _bDelH.addEventListener("click", () => {
+            if (hojasItems.length <= 1) return;
+            hojasItems.splice(hojaAct, 1);
+            hojaAct = Math.max(0, Math.min(hojasItems.length - 1, hojaAct));
+            items = hojasItems[hojaAct];
+            idxSel = 0;
+            guardarSnapshot();
+            actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+          });
+
+          document.getElementById("btn-hoja-ant").addEventListener("click", () => {
+            if (hojaAct > 0) {
+              hojasItems[hojaAct] = items;
+              hojaAct--;
+              items = hojasItems[hojaAct];
+              idxSel = 0;
+              actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+            }
+          });
+          document.getElementById("btn-hoja-sig").addEventListener("click", () => {
+            if (hojaAct < hojasItems.length - 1) {
+              hojasItems[hojaAct] = items;
+              hojaAct++;
+              items = hojasItems[hojaAct];
+              idxSel = 0;
+              actualizarBarraHojas(); renderCarrusel(); actualizarControlesAjuste(); dibujar(true);
+            }
+          });
+
+          document.getElementById("btn-abrir-editor").addEventListener("click", abrirEditor);
+          imgThumbSheet.addEventListener("click", abrirEditor);
+          document.getElementById("btn-cerrar-editor").addEventListener("click", cerrarEditor);
+          const canvaSheetEl = document.querySelector(".canva-sheet");
+          document.getElementById("btn-sheet-ok").addEventListener("click", () => {
+            if (canvaSheetEl) canvaSheetEl.style.display = "none";
+          });
+          const _bCX = document.getElementById("btn-cerrar-x"); if (_bCX) _bCX.addEventListener("click", cerrarEditor);
+
+          let modoArmado = "";
+          function _actualizarSubtextoTarjetas() {
+            const dDoc = btnDoc.querySelector(".mode-desc");
+            const dImg = btnImg.querySelector(".mode-desc");
+            if (dDoc) dDoc.textContent = (modoArmado === "doc") ? "👆 Toca de nuevo para subir" : "PDF, Word o Excel";
+            if (dImg) dImg.textContent = (modoArmado === "img") ? "👆 Toca de nuevo para subir" : "Fotos o plantillas";
+            btnDoc.classList.toggle("armada-subir", modoArmado === "doc");
+            btnImg.classList.toggle("armada-subir", modoArmado === "img");
+          }
+
+          btnDoc.addEventListener("click", () => {
+            const yaArmado = (modo === "doc" && modoArmado === "doc");
+            modo = "doc";
+            modoArmado = "doc";
+            if (!yaArmado) {
+              selTipo.value = "nb";
+              document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b.dataset.tipoOpt === "nb"));
+            }
+            actualizarEtiquetasColor();
+            recalcular();
+            btnDoc.classList.add("active"); btnImg.classList.remove("active"); btnFoto.classList.remove("active");
+            btnDoc.classList.remove("guia-pulso"); btnImg.classList.remove("guia-pulso"); btnFoto.classList.remove("guia-pulso");
+            boxFotocopia.style.display = "none";
+            inFile.accept = ".pdf,.doc,.docx,.xls,.xlsx,.txt"; inFile.multiple = false;
+            boxEd.style.display = "none"; wrapRango.style.display = "block"; if (wrapCarasFoto) wrapCarasFoto.style.display = "none"; if (wrapBloqueExtras) wrapBloqueExtras.style.display = "block";
+            _actualizarSubtextoTarjetas();
+            if (yaArmado) {
+              inFile.click();
+              return;
+            }
+            inFile.value = "";
+            fileStatus.textContent = "Toca Documento otra vez para subir archivo.";
+            b64Input.value = ""; jsonHojasInput.value = ""; fotosSubidas = []; hojasItems = [[]]; items = [];
+            archivoBlobMemoria = null; archivoNombreMemoria = "";
+            actualizarEstadoPaso2();
+          });
+
+          btnImg.addEventListener("click", () => {
+            const yaArmado = (modo === "img" && modoArmado === "img");
+            modo = "img";
+            modoArmado = "img";
+            btnImg.classList.add("active"); btnDoc.classList.remove("active"); btnFoto.classList.remove("active");
+            btnDoc.classList.remove("guia-pulso"); btnImg.classList.remove("guia-pulso"); btnFoto.classList.remove("guia-pulso");
+            boxFotocopia.style.display = "none";
+            const imgPathSel = document.getElementById("img-path-selector");
+            if (imgPathSel) imgPathSel.style.display = "grid";
+            inFile.accept = "image/*"; inFile.multiple = true;
+            boxEd.style.display = "block"; wrapRango.style.display = "none"; if (wrapCarasFoto) wrapCarasFoto.style.display = "none"; if (wrapBloqueExtras) wrapBloqueExtras.style.display = "block";
+            selTipo.value = "imagen"; recalcular();
+            _actualizarSubtextoTarjetas();
+            if (yaArmado) {
+              inFile.click();
+              return;
+            }
+            if (!fotosSubidas.length) fileStatus.textContent = "Toca Imagen otra vez para subir fotos.";
+            actualizarEstadoPaso2();
+          });
+
+          const btnLimpiarTodo = document.getElementById("btn-limpiar-todo");
+          if (btnLimpiarTodo) {
+            btnLimpiarTodo.addEventListener("click", () => {
+              inFile.value = "";
+              b64Input.value = "";
+              jsonHojasInput.value = "";
+              fotosSubidas = [];
+              hojasItems = [[]];
+              items = [];
+              archivoBlobMemoria = null;
+              archivoNombreMemoria = "";
+              if (typeof carnetFrenteObj !== "undefined") carnetFrenteObj = null;
+              if (typeof carnetReversoObj !== "undefined") carnetReversoObj = null;
+              if (typeof scanPaginas !== "undefined") scanPaginas = [];
+              const prevCF = document.getElementById("prev-carnet-frente"); if (prevCF) prevCF.style.display = "none";
+              const prevCR = document.getElementById("prev-carnet-reverso"); if (prevCR) prevCR.style.display = "none";
+              const wrapCH = document.getElementById("wrap-prev-carnet-hoja"); if (wrapCH) wrapCH.style.display = "none";
+              const scanG = document.getElementById("scan-grid"); if (scanG) scanG.innerHTML = "";
+              if (imgThumbSheet) imgThumbSheet.style.display = "none";
+              fileStatus.textContent = "Aún no elegiste ningún archivo.";
+              actualizarEstadoPaso2();
+              recalcular();
+            });
+          }
+
+          var archivoBlobMemoria = null;
+          var archivoNombreMemoria = "";
+          async function cachearArchivoDocMemoria(f) {
+            if (!f) { archivoBlobMemoria = null; archivoNombreMemoria = ""; return null; }
+            try {
+              const buf = await f.arrayBuffer();
+              archivoBlobMemoria = new Blob([buf], { type: f.type || "application/octet-stream" });
+              archivoNombreMemoria = f.name || "documento";
+              return archivoBlobMemoria;
+            } catch (_) {
+              archivoBlobMemoria = f;
+              archivoNombreMemoria = f.name || "documento";
+              return f;
+            }
+          }
+          async function contarHojasDoc() {
+            if ((!inFile.files.length && !archivoBlobMemoria) || modo !== "doc") return;
+            const fd = new FormData();
+            if (archivoBlobMemoria) fd.append("archivo", archivoBlobMemoria, archivoNombreMemoria || "documento");
+            else fd.append("archivo", inFile.files[0]);
+            fd.append("paginas_seleccionadas", inRango.value);
+            try {
+              const r = await fetch("{{ contar_hojas_url }}", { method: "POST", body: fd });
+              if (r.ok) { const d = await r.json(); hojasActuales = d.hojas || 1; recalcular(); }
+            } catch (_) {}
+          }
+
+          inFile.addEventListener("change", () => {
+            if (!inFile.files.length) return;
+            if (modo === "img") {
+              fileStatus.textContent = inFile.files.length === 1
+                ? `Imagen lista: ${inFile.files[0].name}`
+                : `${inFile.files.length} imágenes listas para editar`;
+              actualizarEstadoPaso2();
+              items = []; idxSel = 0;
+              const filesArr = Array.from(inFile.files);
+              let pend = filesArr.length;
+              const finalizarCargaImgs = () => {
+                pend -= 1;
+                if (pend <= 0) {
+                  items = items.filter(Boolean);
+                  fotosSubidas = items.map(x => ({ ...x }));
+                  historial = []; histPos = -1;
+                  try {
+                    const cols = items.length > 1 ? 2 : 1, filas = Math.ceil(items.length / cols);
+                    acomodarEnPlantilla({ nombre: items.length > 1 ? `${cols}×${filas}` : "1 por hoja", filas, cols, orient: "vertical", margen: 4, espacio: 3 }, false);
+                    exportarHojaLimpia();
+                  } catch (_) {}
+                  actualizarEstadoPaso2();
+                }
+              };
+              filesArr.forEach((f, idx) => {
+                const url = URL.createObjectURL(f);
+                const obj = new Image();
+                obj.onload = () => {
+                  items[idx] = { img: obj, url, nombre: f.name, x: 40, y: 40, w: 300, h: 300, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 };
+                  finalizarCargaImgs();
+                };
+                obj.onerror = () => {
+                  const esHeic = /\.(heic|heif)$/i.test(f.name || "");
+                  if (esHeic) {
+                    alert("Tu navegador no puede editar fotos .HEIC directamente. En iPhone cambia Ajustes → Cámara → Formatos → Más compatible, o envíala en modo Documento.");
+                  }
+                  finalizarCargaImgs();
+                };
+                obj.src = url;
+              });
+            } else {
+              const fDoc = inFile.files[0];
+              fileStatus.textContent = `Documento listo: ${fDoc.name}`;
+              cachearArchivoDocMemoria(fDoc).then(() => { contarHojasDoc(); actualizarEstadoPaso2(); });
+            }
+          });
+
+
+          // === v2.42 Guía por Foco, Steppers, Pills y Fotocopia/Carnet ===
+          const btnFoto = document.getElementById("btn-modo-foto");
+          const boxFotocopia = document.getElementById("box-fotocopia");
+          const dropzoneLabel = document.getElementById("dropzone-label");
+          const btnP1Next = document.getElementById("btn-p1-next");
+          const btnP2Next = document.getElementById("btn-p2-next");
+          const btnP3Next = null;
+          var btnEnviarFinal = document.getElementById("btn-enviar-final");
+          let subFoto = "carnet";
+          let carnetFrenteObj = null, carnetReversoObj = null, carnetJuegos = 1;
+          let scanPaginas = [];
+          let fotoFiltroBN = true;
+          let scanDobleCara = false;
+
+          function aplicarFocoPaso1() {
+            const ok = inNom.value.trim().length >= 2;
+            inNom.classList.toggle("guia-pulso", !ok);
+            btnP1Next.classList.toggle("guia-pulso", ok);
+          }
+          inNom.addEventListener("input", aplicarFocoPaso1);
+          aplicarFocoPaso1();
+
+          function actualizarEstadoPaso2() {
+            let listo = false;
+            if (modo === "doc") listo = Boolean(archivoBlobMemoria || inFile.files.length);
+            else if (modo === "img") listo = (items && items.length > 0) || (inFile.files && inFile.files.length > 0);
+            else if (modo === "foto") {
+              listo = subFoto === "carnet" ? Boolean(carnetFrenteObj || carnetReversoObj) : scanPaginas.length > 0;
+            }
+            btnP2Next.classList.toggle("btn-apagado", !listo);
+            btnP2Next.classList.toggle("guia-pulso", listo);
+            if (modo === "doc" || modo === "img") {
+              dropzoneLabel.classList.toggle("dz-lista", listo);
+              dropzoneLabel.classList.toggle("guia-pulso", !listo);
+            }
+          }
+
+          // Steppers copias
+          const copValEl = document.getElementById("copias-val");
+          document.getElementById("copias-menos").addEventListener("click", () => {
+            const v = Math.max(1, parseInt(inCopias.value || "1", 10) - 1);
+            inCopias.value = String(v); copValEl.textContent = String(v); recalcular();
+          });
+          document.getElementById("copias-mas").addEventListener("click", () => {
+            const v = Math.min(100, parseInt(inCopias.value || "1", 10) + 1);
+            inCopias.value = String(v); copValEl.textContent = String(v); recalcular();
+          });
+
+          // Pills tamaño
+          function actualizarGuiaPaso3() {
+            const tieneTam = !!(selTam && selTam.value);
+            document.querySelectorAll("[data-tam-opt]").forEach(b => {
+              b.classList.toggle("guia-pulso", !tieneTam);
+            });
+            if (btnEnviarFinal) {
+              btnEnviarFinal.classList.toggle("btn-apagado", !tieneTam);
+              btnEnviarFinal.classList.toggle("guia-pulso", tieneTam);
+            }
+          }
+          document.querySelectorAll("[data-tam-opt]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              selTam.value = btn.dataset.tamOpt;
+              selTam.dispatchEvent(new Event("change"));
+              document.querySelectorAll("[data-tam-opt]").forEach(b => b.classList.toggle("active", b === btn));
+              if (modo === "foto") regenerarFotocopia();
+              actualizarGuiaPaso3();
+            });
+          });
+          selTam.addEventListener("change", () => {
+            document.querySelectorAll("[data-tam-opt]").forEach(b => b.classList.toggle("active", b.dataset.tamOpt === selTam.value));
+          });
+
+          // Pills color
+          document.querySelectorAll("[data-tipo-opt]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const esNb = (btn.dataset.tipoOpt === "nb");
+              document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b === btn));
+              if (modo === "foto") {
+                selTipo.value = btn.dataset.tipoOpt;
+                fotoFiltroBN = esNb; regenerarFotocopia();
+              } else if (modo === "img") {
+                imgEsBN = esNb;
+                hojasItems.forEach(h => (h || []).forEach(it => { it.saturacion = esNb ? 0 : 105; }));
+                dibujar(true);
+              } else {
+                selTipo.value = btn.dataset.tipoOpt;
+              }
+              recalcular();
+            });
+          });
+          selTipo.addEventListener("change", () => {
+            document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b.value === selTipo.value || b.dataset.tipoOpt === selTipo.value));
+          });
+
+          // Pills páginas
+          const inpNota = document.getElementById("nota_cliente");
+          const selAcabado = document.getElementById("acabado_impresion");
+          document.querySelectorAll("[data-pag-mode]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              document.querySelectorAll("[data-pag-mode]").forEach(b => b.classList.toggle("active", b === btn));
+              const pm = btn.dataset.pagMode;
+              inRango.style.display = pm === "rango" ? "block" : "none";
+              if (pm === "rango") { inRango.focus(); inRango.classList.add("guia-pulso"); }
+              else { inRango.classList.remove("guia-pulso"); inRango.value = ""; contarHojasDoc(); }
+              if (pm === "pares" && inpNota) inpNota.value = "Solo páginas pares";
+              else if (pm === "impares" && inpNota) inpNota.value = "Solo páginas impares";
+              else if ((pm === "todas" || pm === "rango") && inpNota && (inpNota.value === "Solo páginas pares" || inpNota.value === "Solo páginas impares")) inpNota.value = "";
+            });
+          });
+
+          // Toggle extras
+          document.getElementById("btn-toggle-extras").addEventListener("click", () => {
+            const we = document.getElementById("wrap-extras");
+            we.style.display = we.style.display === "none" ? "grid" : "none";
+          });
+
+
+
+          // Modo Fotocopia / Carnet
+          var wrapCarasFoto = document.getElementById("wrap-caras-fotocopia");
+          var wrapBloqueExtras = document.getElementById("wrap-bloque-extras");
+          btnFoto.addEventListener("click", () => {
+            modo = "foto";
+            btnFoto.classList.add("active"); btnDoc.classList.remove("active"); btnImg.classList.remove("active");
+            btnDoc.classList.remove("guia-pulso"); btnImg.classList.remove("guia-pulso"); btnFoto.classList.remove("guia-pulso");
+            dropzoneLabel.style.display = "none";
+            boxFotocopia.style.display = "block";
+            boxEd.style.display = "none"; wrapRango.style.display = "none";
+            if (wrapCarasFoto) wrapCarasFoto.style.display = (subFoto === "hojas" && wrapCarasFoto.dataset.duplex === "1") ? "block" : "none";
+            if (wrapBloqueExtras) wrapBloqueExtras.style.display = "none";
+            selTipo.value = fotoFiltroBN ? "nb" : "color";
+            document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b.dataset.tipoOpt === (fotoFiltroBN ? "nb" : "color")));
+            actualizarEstadoPaso2();
+            boxFotocopia.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+
+          function procesarImagenEscaner(imgOrig, autoHorizontal, esBN, esCarnet = true) {
+            const c0 = document.createElement("canvas");
+            const rotar90 = autoHorizontal && imgOrig.height > imgOrig.width * 1.08;
+            let sw = rotar90 ? imgOrig.height : imgOrig.width;
+            let sh = rotar90 ? imgOrig.width : imgOrig.height;
+            const maxDim = 1500;
+            const esc = Math.min(1, maxDim / Math.max(sw, sh));
+            c0.width = Math.max(1, Math.round(sw * esc));
+            c0.height = Math.max(1, Math.round(sh * esc));
+            const ctx0 = c0.getContext("2d");
+            ctx0.fillStyle = "#ffffff";
+            ctx0.fillRect(0, 0, c0.width, c0.height);
+            if (rotar90) {
+              ctx0.translate(c0.width / 2, c0.height / 2);
+              ctx0.rotate(-Math.PI / 2);
+              ctx0.drawImage(imgOrig, -c0.height / 2, -c0.width / 2, c0.height, c0.width);
+            } else {
+              ctx0.drawImage(imgOrig, 0, 0, c0.width, c0.height);
+            }
+
+            const w = c0.width, h = c0.height;
+            const idata = ctx0.getImageData(0, 0, w, h);
+            const d = idata.data;
+
+            // 1. Mapa de iluminación local (12x12) para igualar sombras sin quemar el rostro
+            const gw = 12, gh = 12;
+            const cellW = Math.max(1, Math.floor(w / gw)), cellH = Math.max(1, Math.floor(h / gh));
+            const bgGrid = new Float32Array(gw * gh);
+            let lumGlobalSum = 0, lumGlobalCnt = 0;
+            for (let gy = 0; gy < gh; gy++) {
+              for (let gx = 0; gx < gw; gx++) {
+                let sumL = 0, cntL = 0, maxL = 80;
+                const y0 = gy * cellH, y1 = Math.min(h, y0 + cellH);
+                const x0 = gx * cellW, x1 = Math.min(w, x0 + cellW);
+                for (let y = y0; y < y1; y += 3) {
+                  for (let x = x0; x < x1; x += 3) {
+                    const p = (y * w + x) * 4;
+                    const lum = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+                    sumL += lum; cntL++;
+                    if (lum > maxL) maxL = lum;
+                  }
+                }
+                const valCell = esCarnet ? (sumL / Math.max(1, cntL)) : maxL;
+                bgGrid[gy * gw + gx] = valCell;
+                lumGlobalSum += valCell; lumGlobalCnt++;
+              }
+            }
+            const lumRef = Math.max(155, Math.min(240, (lumGlobalSum / Math.max(1, lumGlobalCnt)) * 1.30));
+
+            for (let y = 0; y < h; y++) {
+              const gy = Math.min(gh - 1, Math.floor(y / cellH));
+              for (let x = 0; x < w; x++) {
+                const gx = Math.min(gw - 1, Math.floor(x / cellW));
+                const p = (y * w + x) * 4;
+                const bg = Math.max(85, bgGrid[gy * gw + gx]);
+                const comp = Math.min(1.55, Math.max(0.85, lumRef / bg));
+                if (esCarnet) {
+                  // Escala de grises suave tipo fotocopiadora (conserva rostro y sellos) o color equilibrado
+                  let r = Math.min(255, d[p] * comp);
+                  let g = Math.min(255, d[p + 1] * comp);
+                  let b = Math.min(255, d[p + 2] * comp);
+                  if (esBN) {
+                    let gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    // Curva suave en S para nitidez sin lavar medios tonos
+                    const norm = gray / 255;
+                    const sCurve = norm < 0.45 ? 0.45 * Math.pow(norm / 0.45, 1.25) : 1 - 0.55 * Math.pow((1 - norm) / 0.55, 1.45);
+                    const out = Math.max(0, Math.min(255, Math.round(sCurve * 255)));
+                    d[p] = d[p + 1] = d[p + 2] = out;
+                  } else {
+                    d[p] = Math.round(r); d[p + 1] = Math.round(g); d[p + 2] = Math.round(b);
+                  }
+                } else {
+                  const lum = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+                  if (esBN) {
+                    const ratio = lum / Math.max(95, bg);
+                    const out = ratio >= 0.90 ? 255 : Math.max(0, Math.min(255, Math.round((ratio - 0.25) / 0.65 * 255)));
+                    d[p] = d[p + 1] = d[p + 2] = out;
+                  } else {
+                    d[p] = Math.min(255, Math.round(d[p] * comp));
+                    d[p + 1] = Math.min(255, Math.round(d[p + 1] * comp));
+                    d[p + 2] = Math.min(255, Math.round(d[p + 2] * comp));
+                  }
+                }
+              }
+            }
+
+            // 2. Realce de nitidez (Unsharp / Sharpen 3x3 suave) para textos bien definidos
+            const srcCopy = new Uint8ClampedArray(d);
+            const k = 0.35;
+            for (let y = 1; y < h - 1; y++) {
+              for (let x = 1; x < w - 1; x++) {
+                const p = (y * w + x) * 4;
+                for (let c = 0; c < 3; c++) {
+                  const center = srcCopy[p + c];
+                  const avg = (
+                    srcCopy[((y - 1) * w + x) * 4 + c] +
+                    srcCopy[((y + 1) * w + x) * 4 + c] +
+                    srcCopy[(y * w + x - 1) * 4 + c] +
+                    srcCopy[(y * w + x + 1) * 4 + c]
+                  ) * 0.25;
+                  d[p + c] = Math.max(0, Math.min(255, Math.round(center + k * (center - avg))));
+                }
+              }
+            }
+
+            ctx0.putImageData(idata, 0, 0);
+            const dataUrl = c0.toDataURL("image/jpeg", 0.93);
+            return new Promise((res) => {
+              const imOut = new Image();
+              imOut.onload = () => res(imOut);
+              imOut.src = dataUrl;
+            });
+          }
+
+                    function leerImagenArchivo(file, autoHorizontal = false, esBN = true, esCarnet = true) {
+            return new Promise((resolve) => {
+              const url = URL.createObjectURL(file);
+              const img = new Image();
+              img.onload = async () => {
+                const imgBN = await procesarImagenEscaner(img, autoHorizontal, true, esCarnet);
+                const imgCol = await procesarImagenEscaner(img, autoHorizontal, false, esCarnet);
+                const activa = esBN ? imgBN : imgCol;
+                resolve({ imgOrig: img, imgBN, imgCol, img: activa, url: activa.src, nombre: file.name || "foto.jpg" });
+              };
+              img.onerror = () => resolve(null);
+              img.src = url;
+            });
+          }
+
+          function regenerarFotocopia() {
+            if (modo !== "foto") return;
+            const dHoja = dimensionesHoja("vertical");
+            const filtro = fotoFiltroBN ? { brillo: 104, contraste: 112, saturacion: 0 } : { brillo: 102, contraste: 106, saturacion: 105 };
+            if (carnetFrenteObj) { carnetFrenteObj.img = fotoFiltroBN ? (carnetFrenteObj.imgBN || carnetFrenteObj.img) : (carnetFrenteObj.imgCol || carnetFrenteObj.img); carnetFrenteObj.url = carnetFrenteObj.img.src; }
+            if (carnetReversoObj) { carnetReversoObj.img = fotoFiltroBN ? (carnetReversoObj.imgBN || carnetReversoObj.img) : (carnetReversoObj.imgCol || carnetReversoObj.img); carnetReversoObj.url = carnetReversoObj.img.src; }
+            scanPaginas.forEach(pg => { pg.img = fotoFiltroBN ? (pg.imgBN || pg.img) : (pg.imgCol || pg.img); pg.url = pg.img.src; });
+            if (subFoto === "carnet") {
+              const lista = [];
+              // Medida real de Carnet Boliviano: 8.5 cm x 5.4 cm en hoja Carta (21.6 cm ancho)
+              const anchoC = Math.round(dHoja.w * 0.394);
+              const altoC = Math.round(anchoC * (5.4 / 8.5));
+              const gapX = 32, gapY = 28;
+              const margenX = Math.round((dHoja.w - (anchoC * 2 + gapX)) / 2);
+              const margenY = 48;
+              for (let j = 0; j < carnetJuegos; j++) {
+                const y = margenY + j * (altoC + gapY);
+                if (y + altoC > dHoja.h - 20) break;
+                if (carnetFrenteObj) {
+                  lista.push({ img: carnetFrenteObj.img, url: carnetFrenteObj.url, nombre: "Anverso", x: margenX, y, w: anchoC, h: altoC, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, ...filtro });
+                }
+                if (carnetReversoObj) {
+                  lista.push({ img: carnetReversoObj.img, url: carnetReversoObj.url, nombre: "Reverso", x: margenX + anchoC + gapX, y, w: anchoC, h: altoC, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, ...filtro });
+                }
+              }
+              hojasItems = [lista];
+              hojaAct = 0;
+              items = hojasItems[0];
+              plantillaActual = { nombre: `Carnet (${carnetJuegos} juego/s lado a lado)`, filas: 1, cols: 2, orient: "vertical", margen: 4, espacio: 3 };
+            } else {
+              hojasItems = scanPaginas.map((pg, idx) => {
+                const pad = 28;
+                const maxW = dHoja.w - pad * 2, maxH = dHoja.h - pad * 2;
+                const ratio = pg.img.width / Math.max(1, pg.img.height);
+                let w = maxW, h = Math.round(w / ratio);
+                if (h > maxH) { h = maxH; w = Math.round(h * ratio); }
+                const x = Math.round((dHoja.w - w) / 2), y = Math.round((dHoja.h - h) / 2);
+                return [{ img: pg.img, url: pg.url, nombre: `Pág. ${idx + 1}`, x, y, w, h, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, ...filtro }];
+              });
+              if (!hojasItems.length) hojasItems = [[]];
+              hojaAct = 0;
+              items = hojasItems[0];
+              plantillaActual = { nombre: `Fotocopia (${scanPaginas.length} pág.)`, filas: 1, cols: 1, orient: "vertical", margen: 3, espacio: 2 };
+            }
+            fotosSubidas = items.map(x => ({ ...x }));
+            actualizarBarraHojas();
+            exportarHojaLimpia();
+            const wrapPrevC = document.getElementById("wrap-prev-carnet-hoja");
+            const imgPrevC = document.getElementById("prev-carnet-hoja");
+            if (wrapPrevC && imgPrevC && subFoto === "carnet" && (carnetFrenteObj || carnetReversoObj) && b64Input.value) {
+              imgPrevC.src = b64Input.value;
+              wrapPrevC.style.display = "block";
+            } else if (wrapPrevC) {
+              wrapPrevC.style.display = "none";
+            }
+            actualizarEstadoPaso2();
+          }
+
+          document.getElementById("sub-foto-carnet").addEventListener("click", () => {
+            subFoto = "carnet";
+            if (wrapCarasFoto) wrapCarasFoto.style.display = "none";
+            document.getElementById("sub-foto-carnet").classList.add("active");
+            document.getElementById("sub-foto-hojas").classList.remove("active");
+            document.getElementById("panel-carnet-dual").style.display = "block";
+            document.getElementById("panel-scan-hojas").style.display = "none";
+            regenerarFotocopia();
+          });
+          document.getElementById("sub-foto-hojas").addEventListener("click", () => {
+            subFoto = "hojas";
+            if (wrapCarasFoto) wrapCarasFoto.style.display = (wrapCarasFoto.dataset.duplex === "1") ? "block" : "none";
+            document.getElementById("sub-foto-hojas").classList.add("active");
+            document.getElementById("sub-foto-carnet").classList.remove("active");
+            document.getElementById("panel-carnet-dual").style.display = "none";
+            document.getElementById("panel-scan-hojas").style.display = "block";
+            regenerarFotocopia();
+          });
+
+
+          // === Cámara en vivo con marco guía exacto 8.5 x 5.4 cm para Carnet ===
+          let _camStream = null;
+          let _camLado = "frente";
+          function cerrarCamaraCarnet() {
+            const modCam = document.getElementById("modal-cam-carnet");
+            if (modCam) modCam.style.display = "none";
+            if (_camStream) {
+              _camStream.getTracks().forEach(t => t.stop());
+              _camStream = null;
+            }
+          }
+          window.abrirCamaraCarnet = async function (lado) {
+            _camLado = lado;
+            const modCam = document.getElementById("modal-cam-carnet");
+            const vid = document.getElementById("cam-video");
+            const tit = document.getElementById("cam-titulo");
+            if (tit) tit.textContent = lado === "frente" ? "1. Encuadra ADELANTE del Carnet" : "2. Encuadra ATRÁS del Carnet";
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+              document.getElementById(lado === "frente" ? "in-carnet-frente-cam" : "in-carnet-reverso-cam").click();
+              return;
+            }
+            try {
+              _camStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                audio: false
+              });
+              vid.srcObject = _camStream;
+              modCam.style.display = "flex";
+              try {
+                const track = _camStream.getVideoTracks()[0];
+                const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+                const adv = [];
+                if (caps.zoom) {
+                  const z = Math.min(caps.zoom.max || 2, Math.max(caps.zoom.min || 1, 1.6));
+                  adv.push({ zoom: z });
+                }
+                if (caps.focusMode && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+                  adv.push({ focusMode: "continuous" });
+                }
+                if (adv.length) await track.applyConstraints({ advanced: adv });
+              } catch (_) {}
+            } catch (_) {
+              document.getElementById(lado === "frente" ? "in-carnet-frente-cam" : "in-carnet-reverso-cam").click();
+            }
+          };
+          document.getElementById("btn-cam-cerrar").addEventListener("click", cerrarCamaraCarnet);
+          async function ejecutarCapturaCarnet() {
+            const vid = document.getElementById("cam-video");
+            const marco = document.getElementById("cam-marco");
+            if (!vid.videoWidth || !vid.videoHeight) return;
+            // Calcular exactamente qué región del video cae dentro del marco guía 85:54
+            const vr = vid.getBoundingClientRect();
+            const mr = marco.getBoundingClientRect();
+            const escCover = Math.max(vr.width / vid.videoWidth, vr.height / vid.videoHeight);
+            const dispW = vid.videoWidth * escCover, dispH = vid.videoHeight * escCover;
+            const offX = (vr.width - dispW) / 2, offY = (vr.height - dispH) / 2;
+            const sx = Math.max(0, ((mr.left - vr.left) - offX) / escCover);
+            const sy = Math.max(0, ((mr.top - vr.top) - offY) / escCover);
+            const sw = Math.min(vid.videoWidth - sx, mr.width / escCover);
+            const sh = Math.min(vid.videoHeight - sy, mr.height / escCover);
+
+            const capCan = document.createElement("canvas");
+            capCan.width = 1360;
+            capCan.height = Math.round(1360 * (5.4 / 8.5));
+            capCan.getContext("2d").drawImage(vid, sx, sy, sw, sh, 0, 0, capCan.width, capCan.height);
+            cerrarCamaraCarnet();
+
+            capCan.toBlob(async (blob) => {
+              if (!blob) return;
+              const fFake = new File([blob], `carnet_${_camLado}.jpg`, { type: "image/jpeg" });
+              const obj = await leerImagenArchivo(fFake, false, fotoFiltroBN);
+              if (!obj) return;
+              if (_camLado === "frente") {
+                carnetFrenteObj = obj;
+                const p = document.getElementById("prev-carnet-frente"); p.src = obj.url; p.style.display = "block";
+                document.getElementById("slot-carnet-frente").classList.add("ok"); const bdf = document.getElementById("btn-del-carnet-frente"); if (bdf) bdf.style.display = "block";
+                document.getElementById("slot-carnet-frente").classList.remove("guia-pulso");
+                if (!carnetReversoObj) document.getElementById("slot-carnet-reverso").classList.add("guia-pulso");
+              } else {
+                carnetReversoObj = obj;
+                const p = document.getElementById("prev-carnet-reverso"); p.src = obj.url; p.style.display = "block";
+                document.getElementById("slot-carnet-reverso").classList.add("ok"); const bdr = document.getElementById("btn-del-carnet-reverso"); if (bdr) bdr.style.display = "block";
+                document.getElementById("slot-carnet-reverso").classList.remove("guia-pulso");
+              }
+              fileStatus.textContent = (carnetFrenteObj && carnetReversoObj) ? "✅ Carnet listo (Anverso y Reverso)" : "Falta el otro lado (o toca Siguiente)";
+              regenerarFotocopia();
+            }, "image/jpeg", 0.94);
+          }
+          document.getElementById("btn-cam-capturar").addEventListener("click", ejecutarCapturaCarnet);
+          document.getElementById("btn-cam-timer").addEventListener("click", () => {
+            const bt = document.getElementById("btn-cam-timer");
+            if (bt.disabled) return;
+            bt.disabled = true;
+            let s = 2;
+            bt.textContent = "⏳ " + s + "...";
+            const tmr = setInterval(() => {
+              s -= 1;
+              if (s > 0) { bt.textContent = "⏳ " + s + "..."; }
+              else {
+                clearInterval(tmr);
+                bt.disabled = false;
+                bt.textContent = "⏱️ 2s Sin mover";
+                ejecutarCapturaCarnet();
+              }
+            }, 900);
+          });
+
+          async function manejarCarnetFrente(ev) {
+            const f = ev.target.files[0]; if (!f) return;
+            carnetFrenteObj = await leerImagenArchivo(f, true, fotoFiltroBN);
+            if (carnetFrenteObj) {
+              const p = document.getElementById("prev-carnet-frente"); p.src = carnetFrenteObj.url; p.style.display = "block";
+              document.getElementById("slot-carnet-frente").classList.add("ok"); const bdf = document.getElementById("btn-del-carnet-frente"); if (bdf) bdf.style.display = "block";
+              document.getElementById("slot-carnet-frente").classList.remove("guia-pulso");
+              if (!carnetReversoObj) document.getElementById("slot-carnet-reverso").classList.add("guia-pulso");
+              fileStatus.textContent = carnetReversoObj ? "✅ Carnet listo (Anverso y Reverso)" : "Falta Lado Atrás (o toca Siguiente)";
+              regenerarFotocopia();
+            }
+          }
+          window.eliminarCarnetLado = function (lado) {
+            if (lado === "frente" || lado === "todo") {
+              carnetFrenteObj = null;
+              const pf = document.getElementById("prev-carnet-frente"); if (pf) { pf.src = ""; pf.style.display = "none"; }
+              const bf = document.getElementById("btn-del-carnet-frente"); if (bf) bf.style.display = "none";
+              const sf = document.getElementById("slot-carnet-frente"); if (sf) { sf.classList.remove("ok"); sf.classList.add("guia-pulso"); }
+              ["in-carnet-frente", "in-carnet-frente-cam"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+            }
+            if (lado === "reverso" || lado === "todo") {
+              carnetReversoObj = null;
+              const pr = document.getElementById("prev-carnet-reverso"); if (pr) { pr.src = ""; pr.style.display = "none"; }
+              const br = document.getElementById("btn-del-carnet-reverso"); if (br) br.style.display = "none";
+              const sr = document.getElementById("slot-carnet-reverso"); if (sr) sr.classList.remove("ok");
+              ["in-carnet-reverso", "in-carnet-reverso-cam"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+            }
+            if (!carnetFrenteObj && !carnetReversoObj) {
+              b64Input.value = ""; jsonHojasInput.value = "";
+              const wp = document.getElementById("wrap-prev-carnet-hoja"); if (wp) wp.style.display = "none";
+              fileStatus.textContent = "Carnet eliminado. Puedes volver a tomar o cambiar de modo.";
+            } else {
+              regenerarFotocopia();
+              fileStatus.textContent = carnetFrenteObj ? "Falta el otro lado (o toca Siguiente)" : "Reverso listo (puedes agregar Adelante)";
+            }
+            actualizarEstadoPaso2();
+          };
+          document.getElementById("in-carnet-frente").addEventListener("change", manejarCarnetFrente);
+          document.getElementById("in-carnet-frente-cam").addEventListener("change", manejarCarnetFrente);
+          async function manejarCarnetReverso(ev) {
+            const f = ev.target.files[0]; if (!f) return;
+            carnetReversoObj = await leerImagenArchivo(f, true, fotoFiltroBN);
+            if (carnetReversoObj) {
+              const p = document.getElementById("prev-carnet-reverso"); p.src = carnetReversoObj.url; p.style.display = "block";
+              document.getElementById("slot-carnet-reverso").classList.add("ok"); const bdr = document.getElementById("btn-del-carnet-reverso"); if (bdr) bdr.style.display = "block";
+              document.getElementById("slot-carnet-reverso").classList.remove("guia-pulso");
+              fileStatus.textContent = carnetFrenteObj ? "✅ Carnet listo (Anverso y Reverso)" : "Reverso listo (puedes agregar Adelante)";
+              regenerarFotocopia();
+            }
+          }
+
+
+          function renderScanGrid() {
+            const sg = document.getElementById("scan-grid");
+            sg.innerHTML = scanPaginas.map((pg, idx) => `
+              <div class="scan-item">
+                <button type="button" class="scan-del" onclick="window._delScan(${idx})">✕</button>
+                <img src="${pg.url}" alt="Pág ${idx+1}">
+                <div class="scan-num">Pág. ${idx + 1}</div>
+              </div>`).join("");
+            fileStatus.textContent = scanPaginas.length ? `✅ ${scanPaginas.length} página(s) escaneada(s)` : "Agrega al menos 1 página.";
+          }
+          window._delScan = function (idx) {
+            scanPaginas.splice(idx, 1);
+            renderScanGrid();
+            regenerarFotocopia();
+          };
+          document.getElementById("in-carnet-reverso").addEventListener("change", manejarCarnetReverso);
+          document.getElementById("in-carnet-reverso-cam").addEventListener("change", manejarCarnetReverso);
+          async function manejarScanHojas(ev) {
+            const arr = Array.from(ev.target.files || []);
+            for (const f of arr) {
+              const obj = await leerImagenArchivo(f, false, fotoFiltroBN, false);
+              if (obj) scanPaginas.push(obj);
+            }
+            ev.target.value = "";
+            document.getElementById("btn-agregar-scan").classList.remove("guia-pulso");
+            renderScanGrid();
+            regenerarFotocopia();
+          }
+          document.getElementById("in-scan-hojas").addEventListener("change", manejarScanHojas);
+          document.getElementById("in-scan-hojas-cam").addEventListener("change", manejarScanHojas);
+
+          document.getElementById("scan-cara-1").addEventListener("click", () => {
+            scanDobleCara = false;
+            document.getElementById("scan-cara-1").classList.add("active");
+            document.getElementById("scan-cara-2").classList.remove("active");
+            if (selAcabado) selAcabado.value = "Normal";
+          });
+          document.getElementById("scan-cara-2").addEventListener("click", () => {
+            scanDobleCara = true;
+            document.getElementById("scan-cara-2").classList.add("active");
+            document.getElementById("scan-cara-1").classList.remove("active");
+            if (selAcabado) selAcabado.value = "Doble cara";
+          });
+
+
+
+          let timerRango = null;
+          inRango.addEventListener("input", () => { clearTimeout(timerRango); timerRango = setTimeout(contarHojasDoc, 450); });
+          selTipo.addEventListener("change", recalcular);
+          inCopias.addEventListener("input", recalcular);
+
+          const btnPayEf = document.getElementById("pay-efectivo"), btnPayQr = document.getElementById("pay-qr");
+          btnPayEf.addEventListener("click", () => { inMetodoPago.value = "efectivo"; btnPayEf.classList.add("active"); btnPayQr.classList.remove("active"); });
+          btnPayQr.addEventListener("click", () => { inMetodoPago.value = "qr"; btnPayQr.classList.add("active"); btnPayEf.classList.remove("active"); });
+
+          const inTok = document.getElementById("submission_token");
+          if (inTok && !inTok.value) {
+            inTok.value = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + "_" + Math.random().toString(36).slice(2));
+          }
+          let yaEnviado = false;
+          var btnPreviaP3 = document.getElementById("btn-ver-previa-p3");
+          function actualizarBotonPrevia() {
+            if (!btnPreviaP3) return;
+            const avOff = document.getElementById("aviso-previa-office");
+            const nomArch = (archivoNombreMemoria || (inFile.files[0] && inFile.files[0].name) || "").toLowerCase();
+            const esOffice = modo === "doc" && /\.(doc|docx|xls|xlsx)$/.test(nomArch);
+            if (esOffice) {
+              btnPreviaP3.style.display = "none";
+              if (avOff) { avOff.style.display = "block"; avOff.textContent = "📄 " + (archivoNombreMemoria || nomArch) + " — Se imprimirá completo al tamaño elegido (sin vista previa descargable)."; }
+            } else {
+              btnPreviaP3.style.display = "inline-block";
+              if (avOff) avOff.style.display = "none";
+            }
+          }
+          if (btnPreviaP3) {
+            btnPreviaP3.addEventListener("click", async () => {
+              const modP = document.getElementById("modal-previa-archivo");
+              const contP = document.getElementById("previa-contenido");
+              if (!modP || !contP) return;
+              contP.innerHTML = "<div style='color:#fff;padding:20px;font-weight:700;'>Cargando vista previa...</div>";
+              modP.style.display = "flex";
+              try {
+                if (modo === "img" || modo === "foto") {
+                  if (hojasItems.some(h => h.length)) exportarHojaLimpia();
+                  const urls = [];
+                  if (jsonHojasInput.value) {
+                    try { const arr = JSON.parse(jsonHojasInput.value); if (Array.isArray(arr)) urls.push(...arr); } catch (_) {}
+                  }
+                  if (!urls.length && b64Input.value) urls.push(b64Input.value);
+                  if (!urls.length && imgThumbSheet && imgThumbSheet.src) urls.push(imgThumbSheet.src);
+                  contP.innerHTML = urls.length
+                    ? urls.map((u, idx) => `<div style="text-align:center;"><div style="color:#94a3b8;font-size:12px;margin-bottom:4px;">Hoja ${idx+1}</div><img src="${u}" style="max-width:100%;max-height:76vh;border-radius:10px;background:#fff;"></div>`).join("")
+                    : "<div style='color:#fca5a5;'>Aún no hay imagen lista.</div>";
+                } else if (modo === "doc") {
+                  const blobPdf = archivoBlobMemoria || (inFile.files && inFile.files[0]);
+                  if (!blobPdf) { contP.innerHTML = "<div style='color:#fca5a5;'>Primero selecciona un PDF.</div>"; return; }
+                  if (!window.pdfjsLib) {
+                    await new Promise((res, rej) => {
+                      const sc = document.createElement("script");
+                      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+                      sc.onload = res; sc.onerror = rej;
+                      document.head.appendChild(sc);
+                    });
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+                  }
+                  const ab = await blobPdf.arrayBuffer();
+                  const pdf = await window.pdfjsLib.getDocument({ data: ab }).promise;
+                  contP.innerHTML = "";
+                  const maxPrev = Math.min(pdf.numPages, 6);
+                  for (let pn = 1; pn <= maxPrev; pn++) {
+                    const pg = await pdf.getPage(pn);
+                    const vp = pg.getViewport({ scale: 1.2 });
+                    const cv = document.createElement("canvas");
+                    cv.width = vp.width; cv.height = vp.height;
+                    cv.style.maxWidth = "100%"; cv.style.borderRadius = "8px"; cv.style.background = "#fff";
+                    await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+                    const lbl = document.createElement("div");
+                    lbl.style.cssText = "color:#cbd5e1;font-size:12px;";
+                    lbl.textContent = `Página ${pn} de ${pdf.numPages}`;
+                    contP.appendChild(lbl); contP.appendChild(cv);
+                  }
+                }
+              } catch (ep) {
+                contP.innerHTML = `<div style='color:#fca5a5;padding:20px;'>No se pudo previsualizar en este navegador (${ep && ep.message ? ep.message : ep}).</div>`;
+              }
+            });
+          }
+
+          document.getElementById("form-qr").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!validarTamanoElegido()) return;
+            if (yaEnviado) return;
+            yaEnviado = true;
+            const modPub = document.getElementById("modal-pub-envio");
+            const tPubIni = Date.now();
+            if (modPub) modPub.style.display = "flex";
+            if ((modo === "img" || modo === "foto") && hojasItems.some(h => h.length)) { exportarHojaLimpia(); }
+            if ((modo === "img" || modo === "foto") && b64Input.value) { inFile.value = ""; }
+            const btn = document.getElementById("btn-enviar-final");
+            if (btn) { btn.disabled = true; btn.textContent = "Enviando..."; }
+            if (inNom.value.trim()) _lsSet(K_NOM, inNom.value.trim());
+            _lsSet(K_TEL, inTel.value.trim());
+
+            const formEl = e.currentTarget;
+            try {
+              const fd = new FormData(formEl);
+              if (modo === "doc") {
+                if (!archivoBlobMemoria && inFile.files.length) {
+                  await cachearArchivoDocMemoria(inFile.files[0]);
+                }
+                if (archivoBlobMemoria) {
+                  fd.set("archivo", archivoBlobMemoria, archivoNombreMemoria || "documento");
+                }
+              }
+              const resp = await fetch(formEl.action, { method: "POST", body: fd, redirect: "follow" });
+              const trans = Date.now() - tPubIni;
+              if (trans < 2800) await new Promise(r => setTimeout(r, 2800 - trans));
+              if (resp.redirected && resp.url) {
+                window.location.href = resp.url;
+                return;
+              }
+              const htmlResp = await resp.text();
+              if (resp.url && resp.url !== window.location.href) {
+                window.history.replaceState({}, "", resp.url);
+              }
+              document.open();
+              document.write(htmlResp);
+              document.close();
+            } catch (err) {
+              const modPub2 = document.getElementById("modal-pub-envio"); if (modPub2) modPub2.style.display = "none";
+              yaEnviado = false;
+              if (btn) { btn.disabled = false; btn.textContent = "Enviar a Imprimir"; }
+              alert("No se pudo enviar el archivo por un corte de red. Intenta tocar Enviar de nuevo.");
+            }
+          });
+        
+          {% if wa_prefill %}
+          (async function () {
+            try {
+              const wp = {{ wa_prefill | tojson | safe }};
+              if (wp.nombre) { inNom.value = wp.nombre; _lsSet(K_NOM, wp.nombre); }
+              if (wp.telefono) { inTel.value = wp.telefono; _lsSet(K_TEL, wp.telefono); }
+              btnImg.click();
+              const listaWa = Array.isArray(wp.fotos) ? wp.fotos : [];
+              if (!listaWa.length) return;
+              fileStatus.textContent = `Cargando ${listaWa.length} foto(s) desde WhatsApp...`;
+              const cargadas = [];
+              for (const fw of listaWa) {
+                try {
+                  const rWa = await fetch(fw.media_url);
+                  if (!rWa.ok) continue;
+                  const bl = await rWa.blob();
+                  const uWa = URL.createObjectURL(bl);
+                  const imgWa = await new Promise((res, rej) => {
+                    const im = new Image();
+                    im.onload = () => res(im);
+                    im.onerror = rej;
+                    im.src = uWa;
+                  });
+                  cargadas.push({ img: imgWa, url: uWa, nombre: fw.archivo_nombre || "whatsapp.jpg", x: 40, y: 40, w: 300, h: 300, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 });
+                } catch (_) {}
+              }
+              if (cargadas.length) {
+                items = cargadas;
+                fotosSubidas = items.map(x => ({ ...x }));
+                historial = []; histPos = -1;
+                const cols = items.length > 1 ? 2 : 1, filas = Math.ceil(items.length / cols);
+                acomodarEnPlantilla({ nombre: items.length > 1 ? `${cols}×${filas}` : "1 por hoja", filas, cols, orient: "vertical", margen: 4, espacio: 3 }, false);
+                exportarHojaLimpia();
+                actualizarEstadoPaso2();
+                fileStatus.textContent = `📸 ${items.length} foto(s) de WhatsApp listas`;
+                window.irPaso(3);
+              }
+            } catch (_) {}
+          })();
+          {% endif %}
+
+})();
+      </script>
+    {% endif %}
+  </main>
+</body>
+</html>
