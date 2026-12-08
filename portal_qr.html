@@ -171,11 +171,11 @@
               <div class="mode-desc" style="font-size:11px;color:#166534;">Enviar por chat</div>
             </button>
             {% endif %}
-            <button type="button" class="mode-card" id="btn-modo-blanco" style="grid-column:1 / -1;padding:7px 10px;display:flex;align-items:center;justify-content:center;gap:8px;border-color:#cbd5e1;background:#f8fafc;">
+            <button type="button" class="mode-card" id="btn-modo-blanco" style="grid-column:1 / -1;padding:7px 10px;display:flex;align-items:center;justify-content:center;gap:8px;">
               <span style="font-size:17px;line-height:1;">📝</span>
               <span style="text-align:left;">
-                <strong style="font-size:12.5px;color:#0f172a;display:block;line-height:1.15;">+ Hoja en Blanco (Texto y Carteles)</strong>
-                <span style="font-size:10.5px;color:#64748b;display:block;">Escribe letras grandes, colores y tipografías</span>
+                <strong class="blanco-title" style="font-size:12.5px;display:block;line-height:1.15;">+ Hoja en Blanco (Texto y Carteles)</strong>
+                <span class="blanco-sub" style="font-size:10.5px;display:block;">Escribe letras grandes, colores y tipografías</span>
               </span>
             </button>
           </div>
@@ -1308,6 +1308,8 @@
               if (selTipo && selTipo.querySelector('option[value="color"]')) {
                 selTipo.value = "color";
               }
+              document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b.dataset.tipoOpt === "color"));
+              recalcular();
               if (!hojasItems.length) hojasItems = [[]];
               items = hojasItems[hojaAct] || [];
               if (modalEditor) modalEditor.style.display = "flex";
@@ -1653,7 +1655,9 @@
             if (imgPathSel) imgPathSel.style.display = "grid";
             inFile.accept = "image/*"; inFile.multiple = true;
             boxEd.style.display = "block"; wrapRango.style.display = "none"; if (wrapCarasFoto) wrapCarasFoto.style.display = "none"; if (wrapBloqueExtras) wrapBloqueExtras.style.display = "block";
-            selTipo.value = "imagen"; recalcular();
+            selTipo.value = "imagen";
+            document.querySelectorAll("[data-tipo-opt]").forEach(b => b.classList.toggle("active", b.dataset.tipoOpt === "color"));
+            recalcular();
             _actualizarSubtextoTarjetas();
             if (yaArmado) {
               inFile.click();
@@ -2401,6 +2405,17 @@
             const modPub = document.getElementById("modal-pub-envio");
             const tPubIni = Date.now();
             if (modPub) modPub.style.display = "flex";
+            if (modo === "img" && !hojasItems.some(h => h.length)) {
+              if (txtIn && txtIn.value.trim() && txtAplicar) {
+                e.preventDefault();
+                txtAplicar.click();
+                alert("Se aplicó tu texto a la hoja. Toca Enviar una vez más.");
+                return;
+              }
+              e.preventDefault();
+              alert("Sube una foto o agrega texto a la hoja antes de enviar.");
+              return;
+            }
             if ((modo === "img" || modo === "foto") && hojasItems.some(h => h.length)) { exportarHojaLimpia(); }
             if ((modo === "img" || modo === "foto") && b64Input.value) { inFile.value = ""; }
             const btn = document.getElementById("btn-enviar-final");

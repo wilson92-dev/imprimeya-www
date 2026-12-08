@@ -1,4 +1,10 @@
 {
-  "version": "2.63",
-  "panel_version": "2.63"
+  "version": "2.63.2",
+  "archivos": [
+    "panel.html",
+    "login.html",
+    "estilos.css",
+    "portal_qr.html",
+    "portal_qr.css"
+  ]
 }

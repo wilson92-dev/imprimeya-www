@@ -1022,6 +1022,10 @@ function aplicarPreset(nb, col, img, imgg) {
   async function refrescarEstado() {
     try {
       const res = await fetch("/api/estado", { cache: "no-store" });
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       if (!res.ok) return;
       const d = await res.json();
       if (!d.ok) return;
