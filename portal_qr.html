@@ -7,12 +7,12 @@
   <link rel="stylesheet" href="{{ css_portal_url }}">
 <style>
   .mode-card.armada-subir {
-    border: 2px dashed #2563eb !important;
-    background: rgba(239, 246, 255, 0.92) !important;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    border: 2px dashed #22d3ee !important;
+    background: rgba(8, 51, 68, 0.85) !important;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
   }
   .mode-card.armada-subir .mode-desc {
-    color: rgba(30, 58, 138, 0.78) !important;
+    color: #67e8f9 !important;
     font-weight: 800;
   }
 </style>
@@ -73,6 +73,48 @@
       </div>
       <script>
         (function () {
+          // Polyfill roundRect para Android / Chrome antiguos
+          if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+              const rad = Math.min(Number(r) || 0, w / 2, h / 2);
+              this.moveTo(x + rad, y);
+              this.arcTo(x + w, y, x + w, y + h, rad);
+              this.arcTo(x + w, y + h, x, y + h, rad);
+              this.arcTo(x, y + h, x, y, rad);
+              this.arcTo(x, y, x + w, y, rad);
+              this.closePath();
+              return this;
+            };
+          }
+          const ES_APPLE = /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent || "") && ("ontouchend" in document || /iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
+          let _heicScriptCargado = false;
+          async function _convertirHeicConPub(file) {
+            const modPub = document.getElementById("modal-pub-envio");
+            const stPub = document.getElementById("pub-envio-estado");
+            const prevTxt = stPub ? stPub.textContent : "";
+            if (modPub) {
+              if (stPub) stPub.textContent = "⏳ Preparando tu foto de iPhone...";
+              modPub.style.display = "flex";
+            }
+            try {
+              if (!_heicScriptCargado && typeof window.heic2any !== "function") {
+                await new Promise((res, rej) => {
+                  const sc = document.createElement("script");
+                  sc.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+                  sc.onload = () => { _heicScriptCargado = true; res(); };
+                  sc.onerror = rej;
+                  document.head.appendChild(sc);
+                });
+              }
+              const outBlob = await window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.90 });
+              return Array.isArray(outBlob) ? outBlob[0] : outBlob;
+            } finally {
+              if (modPub) {
+                modPub.style.display = "none";
+                if (stPub) stPub.textContent = prevTxt || "⏳ Enviando y preparando tu recibo...";
+              }
+            }
+          }
           if (window.history && window.history.replaceState) { window.history.replaceState(null, "", "{{ post_url }}"); }
           let seg = 15;
           const el = document.getElementById("seg-restantes");
@@ -322,7 +364,7 @@
           </div>
 
           <div id="wrap-bloque-extras" style="margin-bottom:10px;">
-            <button type="button" class="btn-mini" id="btn-toggle-extras" style="width:100%;padding:8px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">+ Agregar acabado o nota (doble cara, anillado)</button>
+            <button type="button" class="btn-mini" id="btn-toggle-extras" style="width:100%;padding:8px;text-align:left;background:#132032;color:#e2e8f0;border:1px solid #2c3e55;border-radius:10px;">+ Agregar acabado o nota (doble cara, anillado)</button>
             <div id="wrap-extras" class="grid-2" style="display:none;margin-top:8px;">
               <div class="field"><label>Acabado / Instrucción</label>
                 <select name="acabado_impresion" id="acabado_impresion">
@@ -379,7 +421,7 @@
           {% endif %}
           <div style="font-size:18px;font-weight:700;color:#f8fafc;line-height:1.4;">{{ publicidad.mensaje or "Imprime rápido desde tu celular con Imprime Ya · MoviTek." }}</div>
         </div>
-        <div style="width:100%;max-width:360px;background:rgba(255,255,255,0.1);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;color:#fde68a;">
+        <div id="pub-envio-estado" style="width:100%;max-width:360px;background:rgba(255,255,255,0.1);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;color:#fde68a;">
           ⏳ Enviando y preparando tu recibo...
         </div>
       </div>
@@ -537,7 +579,11 @@
             <button type="button" id="btn-nueva-hoja" class="canva-icon-btn" style="background:#f97316;border-color:#f97316;font-size:11.5px;padding:0 8px;">+ Hoja</button>
           </div>
         </div>
-        <div class="canva-bottom-nav">
+        <button type="button" id="canva-drawer-handle" class="canva-drawer-handle" aria-label="Mostrar herramientas">
+          <span class="drawer-grip"></span>
+          <span id="drawer-handle-txt">▲ Herramientas (Plantillas · Texto · Ajustar)</span>
+        </button>
+        <div class="canva-bottom-nav colapsado" id="canva-bottom-nav">
           <button type="button" class="canva-tab" data-tab="plantillas"><span class="ico">⊞</span>Plantillas</button>
           <button type="button" class="canva-tab" data-tab="fotos"><span class="ico">🖼️</span>Subidos</button>
           <button type="button" class="canva-tab active" data-tab="ajustar"><span class="ico">🎛️</span>Ajustar</button>
@@ -965,13 +1011,13 @@
             }
 
             items.forEach((it, idx) => {
-              const sx = it.img.width * it.cropL, sy = it.img.height * it.cropT;
-              const sw = Math.max(4, it.img.width * (1 - it.cropL - it.cropR));
-              const sh = Math.max(4, it.img.height * (1 - it.cropT - it.cropB));
+              const srcDraw = (conControles && it.previewImg) ? it.previewImg : it.img;
+              const sx = srcDraw.width * it.cropL, sy = srcDraw.height * it.cropT;
+              const sw = Math.max(4, srcDraw.width * (1 - it.cropL - it.cropR));
+              const sh = Math.max(4, srcDraw.height * (1 - it.cropT - it.cropB));
               ctx.save();
-              ctx.filter = `brightness(${it.brillo}%) contrast(${it.contraste}%) saturate(${it.saturacion}%)`;
-              const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
-              ctx.drawImage(it.img, sx, sy, sw, sh, it.x, it.y, it.w, it.h);
+              if (it.brillo !== 100 || it.contraste !== 100 || it.saturacion !== 100) { ctx.filter = `brightness(${it.brillo}%) contrast(${it.contraste}%) saturate(${it.saturacion}%)`; }
+              ctx.drawImage(srcDraw, sx, sy, sw, sh, it.x, it.y, it.w, it.h);
               ctx.restore();
 
               if (conControles && idx === idxSel) {
@@ -1131,6 +1177,30 @@
             }
           });
 
+          
+          const drHandle = document.getElementById("canva-drawer-handle");
+          const drNav = document.getElementById("canva-bottom-nav");
+          const drTxt = document.getElementById("drawer-handle-txt");
+          function setDrawerAbierto(abierto) {
+            if (!drNav) return;
+            drNav.classList.toggle("colapsado", !abierto);
+            if (drTxt) drTxt.textContent = abierto ? "▼ Ocultar herramientas" : "▲ Herramientas (Plantillas · Texto · Ajustar)";
+            if (!abierto) {
+              document.querySelectorAll(".canva-sheet").forEach(s => s.style.display = "none");
+            }
+            setTimeout(_ajustarEscalaCanvas, 30);
+          }
+          if (drHandle) {
+            let drStartY = 0;
+            drHandle.addEventListener("pointerdown", (e) => { drStartY = e.clientY; });
+            drHandle.addEventListener("pointerup", (e) => {
+              const dy = e.clientY - drStartY;
+              if (dy < -18) setDrawerAbierto(true);
+              else if (dy > 18) setDrawerAbierto(false);
+              else setDrawerAbierto(drNav && drNav.classList.contains("colapsado"));
+            });
+          }
+
           canvas.addEventListener("pointerdown", (e) => {
             const shEl = document.querySelector(".canva-sheet");
             if (shEl) shEl.style.display = "none";
@@ -1141,7 +1211,8 @@
             if (it) {
               const hd = handlesItem(it);
 
-              for (const k of ["tl", "tr", "bl", "br", "ct", "cb", "cl", "cr"]) {
+              const keysDrag = modoRecorte ? ["ct", "cb", "cl", "cr"] : ["tl", "tr", "bl", "br", "ct", "cb", "cl", "cr"];
+              for (const k of keysDrag) {
                 if (dist(p, hd[k]) < 42) {
                   accionDrag = k; startPt = p; startItem = { ...it }; return;
                 }
@@ -1150,7 +1221,9 @@
             for (let i = items.length - 1; i >= 0; i--) {
               const f = items[i];
               if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) {
-                idxSel = i; accionDrag = "move"; startPt = p; startItem = { ...f };
+                if (i !== items.length - 1) { items.push(items.splice(i, 1)[0]); }
+                idxSel = items.length - 1; accionDrag = "move"; startPt = p; startItem = { ...items[idxSel] };
+                window._dragMoved = false;
                 renderCarrusel(); actualizarControlesAjuste(); dibujar(true); return;
               }
             }
@@ -1162,6 +1235,7 @@
             e.preventDefault();
             const p = ptCanvas(e);
             const dx = p.x - startPt.x, dy = p.y - startPt.y;
+            if (Math.abs(dx) > 5 || Math.abs(dy) > 5) window._dragMoved = true;
             const it = items[idxSel];
             if (accionDrag === "move") {
               it.x = startItem.x + dx; it.y = startItem.y + dy;
@@ -1190,18 +1264,30 @@
               it.w = startItem.w * esc; it.h = startItem.h * esc;
               it.x = startItem.x + (startItem.w - it.w);
             } else if (!modoRecorte && (accionDrag === "cl" || accionDrag === "cr" || accionDrag === "ct" || accionDrag === "cb")) {
-              if (accionDrag === "cr") {
-                it.w = Math.max(24, startItem.w + dx);
-              } else if (accionDrag === "cl") {
-                const nw = Math.max(24, startItem.w - dx);
-                it.x = startItem.x + (startItem.w - nw);
-                it.w = nw;
-              } else if (accionDrag === "cb") {
-                it.h = Math.max(24, startItem.h + dy);
-              } else if (accionDrag === "ct") {
-                const nh = Math.max(24, startItem.h - dy);
-                it.y = startItem.y + (startItem.h - nh);
-                it.h = nh;
+              if (it.tipoItem === "texto") {
+                const esc = (accionDrag === "cr" || accionDrag === "cb")
+                  ? Math.max(0.15, (accionDrag === "cr" ? startItem.w + dx : startItem.h + dy) / Math.max(10, accionDrag === "cr" ? startItem.w : startItem.h))
+                  : Math.max(0.15, (accionDrag === "cl" ? startItem.w - dx : startItem.h - dy) / Math.max(10, accionDrag === "cl" ? startItem.w : startItem.h));
+                const nw = startItem.w * esc, nh = startItem.h * esc;
+                if (accionDrag === "cl") it.x = startItem.x + (startItem.w - nw);
+                if (accionDrag === "ct") it.y = startItem.y + (startItem.h - nh);
+                it.w = nw; it.h = nh;
+              } else {
+                if (accionDrag === "cr") it.w = Math.max(24, startItem.w + dx);
+                else if (accionDrag === "cl") { const nw = Math.max(24, startItem.w - dx); it.x = startItem.x + (startItem.w - nw); it.w = nw; }
+                else if (accionDrag === "cb") it.h = Math.max(24, startItem.h + dy);
+                else if (accionDrag === "ct") { const nh = Math.max(24, startItem.h - dy); it.y = startItem.y + (startItem.h - nh); it.h = nh; }
+                const natR = (it.img.width || 1) / Math.max(1, it.img.height || 1);
+                const boxR = it.w / Math.max(1, it.h);
+                if (boxR > natR) {
+                  const visH = Math.min(1, natR / boxR);
+                  const pad = (1 - visH) / 2;
+                  it.cropL = 0; it.cropR = 0; it.cropT = pad; it.cropB = pad;
+                } else {
+                  const visW = Math.min(1, boxR / natR);
+                  const pad = (1 - visW) / 2;
+                  it.cropT = 0; it.cropB = 0; it.cropL = pad; it.cropR = pad;
+                }
               }
             } else if (modoRecorte && (accionDrag === "cl" || accionDrag === "cr" || accionDrag === "ct" || accionDrag === "cb")) {
               const visWFrac = Math.max(0.10, 1 - startItem.cropL - startItem.cropR);
@@ -1233,7 +1319,7 @@
               }
             }
             if (accionDrag !== "move") limitarDentroDeHoja(it);
-            dibujar(true);
+            if (!window._rafEdit) { window._rafEdit = requestAnimationFrame(() => { window._rafEdit = 0; dibujar(true); }); }
           });
 
           
@@ -1286,14 +1372,22 @@
               const ratio = cTxt.width / Math.max(1, cTxt.height);
               const dw = Math.min(W * 0.84, Math.max(W * 0.45, cTxt.width * 0.5));
               const dh = dw / ratio;
-              const nuevoIt = {
-                img: cTxt, url: "", nombre: "Texto", tipoItem: "texto",
-                x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh,
-                rot: 0, cropT: 0, cropR: 0, cropB: 0, cropL: 0,
-                brillo: 100, contraste: 100, saturacion: 100
-              };
-              items.push(nuevoIt);
-              idxSel = items.length - 1;
+              const metaTxt = { texto: val, fuente: txtFont ? txtFont.value : "Impact, sans-serif", color: txtColor ? txtColor.value : "#0f172a", negrita: txtNegrita };
+              if (typeof window._editandoTextoIdx === "number" && items[window._editandoTextoIdx] && items[window._editandoTextoIdx].tipoItem === "texto") {
+                const prev = items[window._editandoTextoIdx];
+                prev.img = cTxt; prev.w = dw; prev.h = dh; prev.textoMeta = metaTxt;
+                idxSel = window._editandoTextoIdx;
+                window._editandoTextoIdx = null;
+              } else {
+                const nuevoIt = {
+                  img: cTxt, url: "", nombre: "Texto", tipoItem: "texto", textoMeta: metaTxt,
+                  x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh,
+                  rot: 0, cropT: 0, cropR: 0, cropB: 0, cropL: 0,
+                  brillo: 100, contraste: 100, saturacion: 100
+                };
+                items.push(nuevoIt);
+                idxSel = items.length - 1;
+              }
               guardarSnapshot();
               dibujar(true);
               exportarHojaLimpia();
@@ -1397,6 +1491,18 @@
             swipeStart = null;
             if (accionDrag) {
               const it = items[idxSel];
+              if (accionDrag === "move" && !window._dragMoved && it && it.tipoItem === "texto" && it.textoMeta) {
+                const tm = it.textoMeta;
+                window._editandoTextoIdx = idxSel;
+                if (txtIn) txtIn.value = tm.texto || "";
+                if (txtFont && tm.fuente) txtFont.value = tm.fuente;
+                if (txtColor && tm.color) txtColor.value = tm.color;
+                txtNegrita = !!tm.negrita;
+                if (txtBold) txtBold.classList.toggle("active", txtNegrita);
+                setDrawerAbierto(true);
+                const tTab = document.querySelector('.canva-tab[data-tab="texto"]');
+                if (tTab) tTab.click();
+              }
               if (accionDrag === "move" && it && zonaTransferencia) {
                 const dir = zonaTransferencia;
                 zonaTransferencia = null;
@@ -1747,13 +1853,40 @@
                 const url = URL.createObjectURL(f);
                 const obj = new Image();
                 obj.onload = () => {
-                  items[idx] = { img: obj, url, nombre: f.name, x: 40, y: 40, w: 300, h: 300, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 };
+                  let pvImg = obj;
+                  try {
+                    const maxPv = 900;
+                    const escPv = Math.min(1, maxPv / Math.max(obj.width || 1, obj.height || 1));
+                    if (escPv < 0.98) {
+                      const pvC = document.createElement("canvas");
+                      pvC.width = Math.max(1, Math.round(obj.width * escPv));
+                      pvC.height = Math.max(1, Math.round(obj.height * escPv));
+                      pvC.getContext("2d").drawImage(obj, 0, 0, pvC.width, pvC.height);
+                      pvImg = pvC;
+                    }
+                  } catch (_) {}
+                  items[idx] = { img: obj, previewImg: pvImg, url, nombre: f.name, x: 40, y: 40, w: 300, h: 300, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 };
                   finalizarCargaImgs();
                 };
-                obj.onerror = () => {
+                obj.onerror = async () => {
                   const esHeic = /\.(heic|heif)$/i.test(f.name || "");
                   if (esHeic) {
-                    alert("Tu navegador no puede editar fotos .HEIC directamente. En iPhone cambia Ajustes → Cámara → Formatos → Más compatible, o envíala en modo Documento.");
+                    try {
+                      const jpgBlob = await _convertirHeicConPub(f);
+                      const uJpg = URL.createObjectURL(jpgBlob);
+                      const o2 = new Image();
+                      o2.onload = () => {
+                        items[idx] = { img: o2, previewImg: o2, url: uJpg, nombre: f.name.replace(/\.(heic|heif)$/i, ".jpg"), x: 40, y: 40, w: 300, h: 300, rot: 0, cropT:0, cropR:0, cropB:0, cropL:0, brillo:100, contraste:100, saturacion:100 };
+                        finalizarCargaImgs();
+                      };
+                      o2.onerror = () => finalizarCargaImgs();
+                      o2.src = uJpg;
+                      return;
+                    } catch (_) {
+                      alert(ES_APPLE
+                        ? "No se pudo abrir esta foto .HEIC sin conexión al conversor. Envíala en modo Documento (tu tienda la convierte automático) o usa Cámara → Más compatible."
+                        : "Tu navegador no puede editar fotos .HEIC aquí. Envíala en modo Documento.");
+                    }
                   }
                   finalizarCargaImgs();
                 };

@@ -481,3 +481,50 @@ body {
 .stepper-btn { background: #1e293b; color: #f8fafc; }
 .img-path-btn { background: #132032; border-color: #2c3e55; color: #f1f5f9; }
 .carnet-slot { background: #132032; border-color: #2c3e55; color: #e2e8f0; }
+
+/* === AJUSTES VISUALES DARK-TECH + RESALTADO COLOR === */
+.tam-color-box, .editor-box {
+  background: rgba(11, 20, 32, 0.88) !important;
+  border: 1px solid rgba(34, 211, 238, 0.25) !important;
+  color: #f1f5f9 !important;
+}
+.btn-editor-open {
+  background: linear-gradient(135deg, rgba(19, 34, 53, 0.96), rgba(15, 25, 39, 0.98)) !important;
+  border: 1.5px solid #f97316 !important;
+  color: #f8fafc !important;
+}
+.stepper-val { color: #f8fafc !important; font-weight: 800; }
+#pill-color-color.active {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.34), rgba(6, 182, 212, 0.38)) !important;
+  border: 2px solid #22d3ee !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.5), inset 0 0 12px rgba(249, 115, 22, 0.28) !important;
+}
+
+/* === DRAWER RETRACTIL EDITOR === */
+.canva-drawer-handle {
+  width: 100%;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: none;
+  border-top: 1.5px solid rgba(34, 211, 238, 0.35);
+  padding: 5px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+}
+.canva-drawer-handle .drawer-grip {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: #38bdf8;
+  opacity: 0.8;
+}
+.canva-bottom-nav.colapsado {
+  display: none !important;
+}
