@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: #0b1220; color: #f8fafc; }
+.topbar { background: #111827; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #f97316; }
+.brand { font-size: 18px; font-weight: 800; }
+.brand span { color: #f97316; }
+.nav a { color: #cbd5e1; text-decoration: none; margin-left: 16px; font-weight: 600; font-size: 14px; }
+.wrap { max-width: 1240px; margin: 22px auto; padding: 0 16px; }
+.card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+.kpi-hero { background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%); border: 1px solid #2563eb; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+input, select { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
+button, .btn { height: 36px; padding: 0 14px; border: none; border-radius: 8px; background: #2563eb; color: #ffffff; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px; border-bottom: 1px solid #1f2937; text-align: left; }
+th { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
