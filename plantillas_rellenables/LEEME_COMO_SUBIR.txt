@@ -1,0 +1,11 @@
+CÓMO SUBIR TUS PLANTILLAS A GITHUB (0 MB EN RENDER)
+=====================================================
+1. Abre tu repositorio: https://github.com/wilson92-dev/imprimeya-www
+2. Crea la carpeta: plantillas_rellenables/
+3. Sube dentro de esa carpeta:
+   - plantillas_rellenables.json
+   - la subcarpeta fondos/ con las 9 imágenes .jpg (3 CV, 3 Cartas, 3 Formularios)
+4. Pulsa "Commit changes".
+5. Para agregar nuevos diseños después:
+   - Entra a tu Panel Maestro -> Plantillas QR -> "Generador Visual de Plantillas Rellenables (PNG/JPG -> JSON)".
+   - Carga tu imagen, haz clic donde van los campos, descarga el JSON y súbelo a GitHub.

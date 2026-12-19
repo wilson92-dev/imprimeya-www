@@ -1,0 +1,718 @@
+{
+  "version": "1.0",
+  "base_url": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/",
+  "plantillas": [
+    {
+      "id": "cv_moderno_azul",
+      "categoria": "cv",
+      "nombre": "CV Moderno Azul",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/cv_moderno_azul.jpg",
+      "archivo": "cv_moderno_azul.jpg",
+      "campos": [
+        {
+          "key": "foto",
+          "label": "Foto (opcional)",
+          "tipo": "photo",
+          "x": 0.155,
+          "y": 0.115,
+          "w": 0.175,
+          "h": 0.135,
+          "circle": true
+        },
+        {
+          "key": "nombre",
+          "label": "Nombre completo",
+          "tipo": "text",
+          "x": 0.355,
+          "y": 0.08,
+          "w": 0.6,
+          "size": 36,
+          "color": "#0f172a",
+          "bold": true,
+          "default": "Wilson Andrades"
+        },
+        {
+          "key": "cargo",
+          "label": "Cargo / Título",
+          "tipo": "text",
+          "x": 0.355,
+          "y": 0.132,
+          "w": 0.6,
+          "size": 20,
+          "color": "#2563eb",
+          "bold": true,
+          "default": "Atención al Cliente"
+        },
+        {
+          "key": "telefono",
+          "label": "Teléfono",
+          "tipo": "text",
+          "x": 0.038,
+          "y": 0.258,
+          "w": 0.25,
+          "size": 15,
+          "color": "#ffffff",
+          "default": "700 12345"
+        },
+        {
+          "key": "correo",
+          "label": "Correo",
+          "tipo": "text",
+          "x": 0.038,
+          "y": 0.295,
+          "w": 0.25,
+          "size": 13,
+          "color": "#e2e8f0",
+          "default": "correo@ejemplo.com"
+        },
+        {
+          "key": "ciudad",
+          "label": "Ciudad",
+          "tipo": "text",
+          "x": 0.038,
+          "y": 0.33,
+          "w": 0.25,
+          "size": 13,
+          "color": "#e2e8f0",
+          "default": "Santa Cruz, Bolivia"
+        },
+        {
+          "key": "habilidades",
+          "label": "Habilidades",
+          "tipo": "textarea",
+          "x": 0.038,
+          "y": 0.455,
+          "w": 0.24,
+          "size": 14,
+          "color": "#f8fafc",
+          "default": "Puntualidad\nExcel y Word\nVentas y caja"
+        },
+        {
+          "key": "perfil",
+          "label": "Perfil breve",
+          "tipo": "textarea",
+          "x": 0.355,
+          "y": 0.265,
+          "w": 0.59,
+          "size": 16,
+          "color": "#334155",
+          "default": "Persona responsable, puntual y orientada al buen servicio al cliente."
+        },
+        {
+          "key": "experiencia",
+          "label": "Experiencia laboral",
+          "tipo": "textarea",
+          "x": 0.355,
+          "y": 0.448,
+          "w": 0.59,
+          "size": 15,
+          "color": "#334155",
+          "default": "2024–2026 | Librería Central | Cajero y atención\n2022–2024 | Comercial Norte | Ventas"
+        },
+        {
+          "key": "estudios",
+          "label": "Estudios",
+          "tipo": "textarea",
+          "x": 0.355,
+          "y": 0.72,
+          "w": 0.59,
+          "size": 15,
+          "color": "#334155",
+          "default": "Bachiller en Humanidades\nTécnico en Sistemas"
+        }
+      ]
+    },
+    {
+      "id": "cv_clasico_bn",
+      "categoria": "cv",
+      "nombre": "CV Clásico B/N",
+      "color": "nb",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/cv_clasico_bn.jpg",
+      "archivo": "cv_clasico_bn.jpg",
+      "campos": [
+        {
+          "key": "nombre",
+          "label": "Nombre completo",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.09,
+          "w": 0.8,
+          "size": 36,
+          "color": "#111827",
+          "bold": true,
+          "align": "center",
+          "default": "CARLA MENDOZA"
+        },
+        {
+          "key": "cargo",
+          "label": "Cargo / Área",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.132,
+          "w": 0.8,
+          "size": 19,
+          "color": "#374151",
+          "bold": true,
+          "align": "center",
+          "default": "Asistente Administrativa"
+        },
+        {
+          "key": "contacto",
+          "label": "Tel · Correo · Ciudad",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.165,
+          "w": 0.82,
+          "size": 14,
+          "color": "#4b5563",
+          "align": "center",
+          "default": "700 12345 · correo@ejemplo.com · Santa Cruz"
+        },
+        {
+          "key": "perfil",
+          "label": "Perfil",
+          "tipo": "textarea",
+          "x": 0.085,
+          "y": 0.258,
+          "w": 0.83,
+          "size": 16,
+          "color": "#1f2937",
+          "default": "Profesional organizada con experiencia en gestión documental y atención al público."
+        },
+        {
+          "key": "experiencia",
+          "label": "Experiencia laboral",
+          "tipo": "textarea",
+          "x": 0.085,
+          "y": 0.43,
+          "w": 0.83,
+          "size": 16,
+          "color": "#1f2937",
+          "default": "2023–2026 | Oficina Central | Recepción y archivo\n2021–2023 | Tienda Sur | Atención al cliente"
+        },
+        {
+          "key": "estudios",
+          "label": "Estudios y habilidades",
+          "tipo": "textarea",
+          "x": 0.085,
+          "y": 0.7,
+          "w": 0.83,
+          "size": 16,
+          "color": "#1f2937",
+          "default": "Lic. en Administración (en curso)\nPaquete Office completo"
+        }
+      ]
+    },
+    {
+      "id": "cv_minimal_verde",
+      "categoria": "cv",
+      "nombre": "CV Minimal Verde",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/cv_minimal_verde.jpg",
+      "archivo": "cv_minimal_verde.jpg",
+      "campos": [
+        {
+          "key": "foto",
+          "label": "Foto (opcional)",
+          "tipo": "photo",
+          "x": 0.145,
+          "y": 0.088,
+          "w": 0.16,
+          "h": 0.125,
+          "circle": true
+        },
+        {
+          "key": "nombre",
+          "label": "Nombre completo",
+          "tipo": "text",
+          "x": 0.27,
+          "y": 0.062,
+          "w": 0.68,
+          "size": 34,
+          "color": "#ffffff",
+          "bold": true,
+          "default": "Luis Paredes"
+        },
+        {
+          "key": "cargo",
+          "label": "Título / Oficio",
+          "tipo": "text",
+          "x": 0.27,
+          "y": 0.115,
+          "w": 0.68,
+          "size": 19,
+          "color": "#d1fae5",
+          "bold": true,
+          "default": "Técnico Electricista"
+        },
+        {
+          "key": "telefono",
+          "label": "Teléfono",
+          "tipo": "text",
+          "x": 0.075,
+          "y": 0.26,
+          "w": 0.23,
+          "size": 14,
+          "color": "#0f172a",
+          "default": "710 55443"
+        },
+        {
+          "key": "correo",
+          "label": "Correo",
+          "tipo": "text",
+          "x": 0.075,
+          "y": 0.295,
+          "w": 0.23,
+          "size": 13,
+          "color": "#334155",
+          "default": "luis@ejemplo.com"
+        },
+        {
+          "key": "estudios",
+          "label": "Estudios",
+          "tipo": "textarea",
+          "x": 0.075,
+          "y": 0.48,
+          "w": 0.23,
+          "size": 14,
+          "color": "#334155",
+          "default": "Instituto Técnico\nElectricidad Ind."
+        },
+        {
+          "key": "perfil",
+          "label": "Sobre mí",
+          "tipo": "textarea",
+          "x": 0.365,
+          "y": 0.26,
+          "w": 0.56,
+          "size": 16,
+          "color": "#334155",
+          "default": "Técnico responsable con enfoque en soluciones prácticas y trabajo en equipo."
+        },
+        {
+          "key": "experiencia",
+          "label": "Experiencia",
+          "tipo": "textarea",
+          "x": 0.365,
+          "y": 0.455,
+          "w": 0.56,
+          "size": 15,
+          "color": "#334155",
+          "default": "2024–2026 | Mantenimiento SC\n2022–2024 | Instalaciones domiciliarias"
+        }
+      ]
+    },
+    {
+      "id": "carta_trabajo",
+      "categoria": "carta",
+      "nombre": "Solicitud de Trabajo",
+      "color": "nb",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/carta_trabajo.jpg",
+      "archivo": "carta_trabajo.jpg",
+      "campos": [
+        {
+          "key": "lugar_fecha",
+          "label": "Ciudad y fecha",
+          "tipo": "text",
+          "x": 0.91,
+          "y": 0.105,
+          "w": 0.7,
+          "size": 17,
+          "color": "#0f172a",
+          "align": "right",
+          "default": "Santa Cruz de la Sierra, 19 de diciembre de 2026"
+        },
+        {
+          "key": "destinatario",
+          "label": "Destinatario",
+          "tipo": "textarea",
+          "x": 0.09,
+          "y": 0.18,
+          "w": 0.82,
+          "size": 18,
+          "color": "#0f172a",
+          "bold": true,
+          "default": "Sr./Sra. Gerente de Recursos Humanos\nPresente.-"
+        },
+        {
+          "key": "ref",
+          "label": "Referencia",
+          "tipo": "text",
+          "x": 0.09,
+          "y": 0.275,
+          "w": 0.82,
+          "size": 18,
+          "color": "#1e3a8a",
+          "bold": true,
+          "default": "REF.: Solicitud de puesto laboral"
+        },
+        {
+          "key": "cuerpo",
+          "label": "Cuerpo de la carta",
+          "tipo": "textarea",
+          "x": 0.09,
+          "y": 0.34,
+          "w": 0.82,
+          "size": 18,
+          "color": "#1e293b",
+          "default": "De mi mayor consideración:\n\nMediante la presente, pongo a su disposición mi postulación para el cargo disponible en su empresa. Me considero una persona responsable, puntual y comprometida.\n\nAgradezco de antemano su atención."
+        },
+        {
+          "key": "firma",
+          "label": "Nombre y C.I.",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.825,
+          "w": 0.5,
+          "size": 17,
+          "color": "#0f172a",
+          "bold": true,
+          "align": "center",
+          "default": "Carla Mendoza · C.I. 9876543 SC"
+        }
+      ]
+    },
+    {
+      "id": "carta_escolar",
+      "categoria": "carta",
+      "nombre": "Permiso Escolar",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/carta_escolar.jpg",
+      "archivo": "carta_escolar.jpg",
+      "campos": [
+        {
+          "key": "lugar_fecha",
+          "label": "Ciudad y fecha",
+          "tipo": "text",
+          "x": 0.91,
+          "y": 0.125,
+          "w": 0.7,
+          "size": 17,
+          "color": "#0f172a",
+          "align": "right",
+          "default": "Santa Cruz de la Sierra, 19 de diciembre de 2026"
+        },
+        {
+          "key": "destinatario",
+          "label": "Profesor / Dirección",
+          "tipo": "textarea",
+          "x": 0.09,
+          "y": 0.185,
+          "w": 0.82,
+          "size": 18,
+          "color": "#0f172a",
+          "bold": true,
+          "default": "Prof. / Dirección Académica\nPresente.-"
+        },
+        {
+          "key": "ref",
+          "label": "Referencia",
+          "tipo": "text",
+          "x": 0.09,
+          "y": 0.275,
+          "w": 0.82,
+          "size": 18,
+          "color": "#1e3a8a",
+          "bold": true,
+          "default": "REF.: Justificación de inasistencia"
+        },
+        {
+          "key": "cuerpo",
+          "label": "Motivo",
+          "tipo": "textarea",
+          "x": 0.09,
+          "y": 0.34,
+          "w": 0.82,
+          "size": 18,
+          "color": "#1e293b",
+          "default": "Respetuosamente:\n\nSolicito justificar la inasistencia de mi hijo/a del curso ______, por motivos de salud/familiares.\n\nAgradezco su comprensión."
+        },
+        {
+          "key": "firma",
+          "label": "Firma del padre/tutor",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.825,
+          "w": 0.5,
+          "size": 17,
+          "color": "#0f172a",
+          "bold": true,
+          "align": "center",
+          "default": "Nombre del Padre/Tutor · Cel."
+        }
+      ]
+    },
+    {
+      "id": "carta_formal",
+      "categoria": "carta",
+      "nombre": "Carta Formal / Libre",
+      "color": "nb",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/carta_formal.jpg",
+      "archivo": "carta_formal.jpg",
+      "campos": [
+        {
+          "key": "lugar_fecha",
+          "label": "Ciudad y fecha",
+          "tipo": "text",
+          "x": 0.91,
+          "y": 0.105,
+          "w": 0.7,
+          "size": 17,
+          "color": "#0f172a",
+          "align": "right",
+          "default": "Santa Cruz de la Sierra, 19 de diciembre de 2026"
+        },
+        {
+          "key": "destinatario",
+          "label": "Destinatario",
+          "tipo": "textarea",
+          "x": 0.095,
+          "y": 0.18,
+          "w": 0.81,
+          "size": 18,
+          "color": "#0f172a",
+          "bold": true,
+          "default": "A quien corresponda\nPresente.-"
+        },
+        {
+          "key": "ref",
+          "label": "Referencia",
+          "tipo": "text",
+          "x": 0.095,
+          "y": 0.275,
+          "w": 0.81,
+          "size": 18,
+          "color": "#0f172a",
+          "bold": true,
+          "default": "REF.: Solicitud"
+        },
+        {
+          "key": "cuerpo",
+          "label": "Cuerpo de la carta",
+          "tipo": "textarea",
+          "x": 0.095,
+          "y": 0.34,
+          "w": 0.81,
+          "size": 18,
+          "color": "#1e293b",
+          "default": "Estimado/a:\n\nEscriba aquí el detalle de su solicitud o comunicado.\n\nSin otro particular, me despido atentamente."
+        },
+        {
+          "key": "firma",
+          "label": "Nombre y C.I.",
+          "tipo": "text",
+          "x": 0.5,
+          "y": 0.825,
+          "w": 0.5,
+          "size": 17,
+          "color": "#0f172a",
+          "bold": true,
+          "align": "center",
+          "default": "Nombre completo · C.I."
+        }
+      ]
+    },
+    {
+      "id": "form_recibo",
+      "categoria": "formulario",
+      "nombre": "Recibo de Dinero",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/form_recibo.jpg",
+      "archivo": "form_recibo.jpg",
+      "campos": [
+        {
+          "key": "nro",
+          "label": "N° Recibo",
+          "tipo": "text",
+          "x": 0.91,
+          "y": 0.068,
+          "w": 0.25,
+          "size": 19,
+          "color": "#ffffff",
+          "bold": true,
+          "align": "right",
+          "default": "N° 0001"
+        },
+        {
+          "key": "monto",
+          "label": "Monto (Bs)",
+          "tipo": "text",
+          "x": 0.91,
+          "y": 0.098,
+          "w": 0.25,
+          "size": 19,
+          "color": "#fde68a",
+          "bold": true,
+          "align": "right",
+          "default": "Bs 350.00"
+        },
+        {
+          "key": "fecha",
+          "label": "Fecha",
+          "tipo": "text",
+          "x": 0.28,
+          "y": 0.175,
+          "w": 0.6,
+          "size": 18,
+          "color": "#0f172a",
+          "default": "19/12/2026"
+        },
+        {
+          "key": "cliente",
+          "label": "Recibí de",
+          "tipo": "text",
+          "x": 0.28,
+          "y": 0.23,
+          "w": 0.6,
+          "size": 18,
+          "color": "#0f172a",
+          "default": "Juan Pérez"
+        },
+        {
+          "key": "concepto",
+          "label": "Por concepto de",
+          "tipo": "textarea",
+          "x": 0.09,
+          "y": 0.315,
+          "w": 0.8,
+          "size": 17,
+          "color": "#0f172a",
+          "default": "Pago correspondiente al alquiler mensual."
+        }
+      ]
+    },
+    {
+      "id": "form_inscripcion",
+      "categoria": "formulario",
+      "nombre": "Ficha de Inscripción",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/form_inscripcion.jpg",
+      "archivo": "form_inscripcion.jpg",
+      "campos": [
+        {
+          "key": "nombre",
+          "label": "Nombre completo",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.175,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "ci",
+          "label": "C.I. / Documento",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.24,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "fnac",
+          "label": "Fecha de nacimiento",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.305,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "tel",
+          "label": "Teléfono / Celular",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.368,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "curso",
+          "label": "Curso / Actividad",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.432,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "obs",
+          "label": "Observaciones",
+          "tipo": "text",
+          "x": 0.31,
+          "y": 0.495,
+          "w": 0.59,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "id": "form_nota_venta",
+      "categoria": "formulario",
+      "nombre": "Nota de Venta",
+      "color": "color",
+      "fondo": "https://raw.githubusercontent.com/wilson92-dev/imprimeya-www/main/plantillas_rellenables/fondos/form_nota_venta.jpg",
+      "archivo": "form_nota_venta.jpg",
+      "campos": [
+        {
+          "key": "cliente",
+          "label": "Cliente",
+          "tipo": "text",
+          "x": 0.21,
+          "y": 0.162,
+          "w": 0.42,
+          "size": 17,
+          "color": "#0f172a",
+          "default": ""
+        },
+        {
+          "key": "fecha",
+          "label": "Fecha",
+          "tipo": "text",
+          "x": 0.75,
+          "y": 0.162,
+          "w": 0.18,
+          "size": 17,
+          "color": "#0f172a",
+          "default": "19/12/2026"
+        },
+        {
+          "key": "detalle",
+          "label": "Detalle (una línea por producto)",
+          "tipo": "textarea",
+          "x": 0.085,
+          "y": 0.278,
+          "w": 0.83,
+          "size": 16,
+          "color": "#0f172a",
+          "default": "2 × Cuaderno Carta .......... Bs 20.00\n1 × Estuche marcadores ..... Bs 15.00"
+        },
+        {
+          "key": "total",
+          "label": "Total Bs",
+          "tipo": "text",
+          "x": 0.82,
+          "y": 0.635,
+          "w": 0.15,
+          "size": 19,
+          "color": "#9a3412",
+          "bold": true,
+          "align": "center",
+          "default": "35.00"
+        }
+      ]
+    }
+  ]
+}
